@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/synclet-io/connectors/compare/source-solidgate-v0.2.0...source-solidgate-v0.3.0) (2026-11-30)
+
+
+### Features
+
+* **source-solidgate:** end_date, the last UTC day a read covers ([4a9e730](https://github.com/synclet-io/connectors/commit/4a9e730accbfd94af0949e7e373fbb632806d8f6))
+* **source-solidgate:** end_date, the last UTC day a read covers ([cc26dee](https://github.com/synclet-io/connectors/commit/cc26dee73777cd476eb2d9f67b111001d50fb87e))
+
 ## [0.2.0](https://github.com/synclet-io/connectors/compare/source-solidgate-v0.1.0...source-solidgate-v0.2.0) (2026-11-05)
 
 
