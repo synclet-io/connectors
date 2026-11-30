@@ -58,9 +58,13 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 					Title: "Start Date", Description: "First UTC day, YYYY-MM-DD, to read. Empty reads the last two years.",
 					PropertyType: typed(synclet.String), Format: synclet.Date, Examples: []string{"2026-01-01"}, Order: order(1),
 				},
+				"end_date": {
+					Title: "End Date", Description: "Last UTC day, YYYY-MM-DD, to read. Empty reads up to today.",
+					PropertyType: typed(synclet.String), Format: synclet.Date, Examples: []string{"2026-03-31"}, Order: order(2),
+				},
 				"lookback_days": {
 					Title: "Lookback Days", Description: "Days before the last day read that an incremental read requests again, to pick up records that changed late. Default 2.",
-					PropertyType: typed(synclet.Integer), Default: defaultLookbackDays, Order: order(2),
+					PropertyType: typed(synclet.Integer), Default: defaultLookbackDays, Order: order(3),
 				},
 			}},
 		},

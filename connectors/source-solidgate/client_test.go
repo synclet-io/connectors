@@ -112,5 +112,28 @@ func TestConfigValidate(t *testing.T) {
 	cfg := Config{Accounts: []Account{testAccount}}
 	require.NoError(t, cfg.validate())
 	assert.Equal(t, "2024-10-18", cfg.start(testNow).Format(dateLayout))
+	assert.Equal(t, "2026-10-18", cfg.end(testNow).Format(dateLayout))
 	assert.Equal(t, defaultLookbackDays, cfg.lookback())
+}
+
+func TestConfigEndDate(t *testing.T) {
+	cfg := Config{Accounts: []Account{testAccount}, StartDate: "2026-10-10", EndDate: "2026-10-12"}
+	require.NoError(t, cfg.validate())
+	assert.Equal(t, "2026-10-12", cfg.end(testNow).Format(dateLayout))
+
+	cfg.EndDate = "2026-10-10"
+	require.NoError(t, cfg.validate(), "end_date may equal start_date")
+
+	cfg.EndDate = "2026-12-31"
+	require.NoError(t, cfg.validate())
+	assert.Equal(t, "2026-10-18", cfg.end(testNow).Format(dateLayout), "an end_date after today reads up to today")
+
+	cfg.EndDate = "2026-10-09"
+	require.ErrorContains(t, cfg.validate(), "end_date 2026-10-09 is before start_date 2026-10-10")
+
+	cfg.EndDate = "12.10.2026"
+	require.ErrorContains(t, cfg.validate(), `end_date "12.10.2026" is not a YYYY-MM-DD date`)
+
+	require.NoError(t, Config{Accounts: []Account{testAccount}, EndDate: "2026-01-31"}.validate(),
+		"without start_date, end_date is not compared")
 }

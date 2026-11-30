@@ -26,6 +26,7 @@ type Account struct {
 type Config struct {
 	Accounts     []Account `json:"accounts"`
 	StartDate    string    `json:"start_date"`
+	EndDate      string    `json:"end_date"`
 	LookbackDays *int      `json:"lookback_days"`
 }
 
@@ -49,9 +50,17 @@ func (c Config) validate() error {
 			errs = append(errs, fmt.Errorf("accounts[%d]: secret_key must start with api_sk_", i))
 		}
 	}
-	if c.StartDate != "" {
-		if _, err := time.Parse(dateLayout, c.StartDate); err != nil {
-			errs = append(errs, fmt.Errorf("start_date %q is not a YYYY-MM-DD date", c.StartDate))
+	start, startErr := time.Parse(dateLayout, c.StartDate)
+	if c.StartDate != "" && startErr != nil {
+		errs = append(errs, fmt.Errorf("start_date %q is not a YYYY-MM-DD date", c.StartDate))
+	}
+	if c.EndDate != "" {
+		end, err := time.Parse(dateLayout, c.EndDate)
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("end_date %q is not a YYYY-MM-DD date", c.EndDate))
+		case startErr == nil && end.Before(start):
+			errs = append(errs, fmt.Errorf("end_date %s is before start_date %s", c.EndDate, c.StartDate))
 		}
 	}
 	if c.LookbackDays != nil && *c.LookbackDays < 0 {
@@ -67,6 +76,16 @@ func (c Config) start(now time.Time) time.Time {
 		return d
 	}
 	return day(now).AddDate(-defaultHistoryYears, 0, 0)
+}
+
+// end returns the last UTC day to read: end_date, or today when it is not set
+// or later than today.
+func (c Config) end(now time.Time) time.Time {
+	today := day(now)
+	if d, err := time.Parse(dateLayout, c.EndDate); err == nil && d.Before(today) {
+		return d
+	}
+	return today
 }
 
 func (c Config) lookback() int {

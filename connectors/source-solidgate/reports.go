@@ -83,12 +83,13 @@ type windowReader func(ctx context.Context, c *apiClient, day time.Time) error
 
 // readWindows reads one account a UTC day at a time, from start_date, or in an
 // incremental read with a saved day from lookback_days before it but never
-// before start_date, to today. An incremental read saves each day once all of
-// its records are out, so a day that fails is read again by the next read.
+// before start_date, to end_date or today. An incremental read saves each day
+// once all of its records are out, so a day that fails is read again by the
+// next read.
 func (s Source) readWindows(ctx context.Context, cfg Config, d streamDef, cs synclet.ConfiguredStream, st dayState, em *synclet.Emitter, read windowReader) error {
 	desc := cs.Stream.Descriptor()
 	incremental := cs.SyncMode == synclet.SyncModeIncremental
-	today := day(s.clock())
+	end := cfg.end(s.clock())
 	for _, a := range cfg.Accounts {
 		c := s.apiClient(a)
 		from := cfg.start(s.clock())
@@ -101,7 +102,7 @@ func (s Source) readWindows(ctx context.Context, cfg Config, d streamDef, cs syn
 				from = resume
 			}
 		}
-		for w := from; !w.After(today); w = w.AddDate(0, 0, 1) {
+		for w := from; !w.After(end); w = w.AddDate(0, 0, 1) {
 			if err := ctx.Err(); err != nil {
 				return err
 			}

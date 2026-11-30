@@ -39,10 +39,20 @@
         "title": "Merchant Accounts",
         "type": "array"
       },
+      "end_date": {
+        "description": "Last UTC day, YYYY-MM-DD, to read. Empty reads up to today.",
+        "examples": [
+          "2026-03-31"
+        ],
+        "format": "date",
+        "order": 2,
+        "title": "End Date",
+        "type": "string"
+      },
       "lookback_days": {
         "default": 2,
         "description": "Days before the last day read that an incremental read requests again, to pick up records that changed late. Default 2.",
-        "order": 2,
+        "order": 3,
         "title": "Lookback Days",
         "type": "integer"
       },
