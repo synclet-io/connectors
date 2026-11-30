@@ -18,6 +18,7 @@ docker run --rm -v "$PWD:/data" ghcr.io/synclet-io/connectors/source-solidgate:d
 | `accounts` | yes | Merchant accounts to read, at least one. Each has `name`, `public_key` (`api_pk_...`) and `secret_key` (`api_sk_...`) |
 | `accounts[].name` | yes | Unique name of the account; every record carries it in `solid_account` |
 | `start_date` | no | First UTC day to read, `YYYY-MM-DD`. Empty reads the last two years |
+| `end_date` | no | Last UTC day to read, `YYYY-MM-DD`, not before `start_date`. Empty, or a day after today, reads up to today |
 | `lookback_days` | no | Days before the last day read that an incremental read requests again. Default 2 |
 
 ```json
@@ -90,7 +91,8 @@ lags the transaction by hours. `accounting_date` is a date.
 The report streams request one UTC day per request (`date_from` 00:00:00 inclusive to `date_to` the
 next 00:00:00 exclusive, `filter` `updated_at`, `limit` 2000) and follow
 `metadata.next_page_iterator` until it comes back empty. A read covers every day from the last day
-read minus `lookback_days` (or from `start_date` on the first read, and never before it) up to today.
+read minus `lookback_days` (or from `start_date` on the first read, and never before it) up to
+`end_date` or today. `products` has no dates and ignores both.
 
 Once every page of a day is out, an incremental read saves that day as the account's last day read,
 whether the day had records or not, in STREAM state:
@@ -102,10 +104,27 @@ whether the day had records or not, in STREAM state:
 So each read requests the last `lookback_days` days and today again, however rarely a stream has
 records, and a day that fails is requested again by the next read.
 
-To read a past period again, set `day` of the accounts concerned to the day before it (in the
-connection's state of the stream) or reset the stream's state; `start_date` must not be later than the
-period. With append_dedup, records read again replace the loaded copies by the primary key; with
-append, they are added again.
+To read a past period again in the same connection, set `day` of the accounts concerned to the day
+before it (in the connection's state of the stream) or reset the stream's state; `start_date` must not
+be later than the period. That read goes on up to `end_date` or today. With append_dedup, records read
+again replace the loaded copies by the primary key; with append, they are added again.
+
+### Reading a past period in a separate connection
+
+To load a past period without touching the regular connection and its state, create a second source
+with `start_date` and `end_date` set to the period and a connection writing to the same destination
+namespace and stream prefix:
+
+- select only report streams, with append_dedup, so records already loaded are replaced by primary
+  key and none is added twice; leave out `products` and every stream in overwrite mode, since an
+  overwrite replaces the whole table with the period's records;
+- run it by hand; an incremental run saves `end_date` as each account's last day, and a later run
+  reads only the last `lookback_days` days before it again;
+- delete the connection and the source once the period is loaded.
+
+The period is a range of `updated_at` days for the report streams (`created_at` for
+`financial_entries`), not of creation days: a record that changed after `end_date` falls in the day
+of its last change.
 
 `subscription_invoices` is requested through the subscriptions report, which selects subscriptions by
 their `updated_at` and lists every invoice of each, also invoices that changed long ago. Its records
@@ -113,7 +132,7 @@ are all emitted, so an incremental read can emit invoices whose `updated_at` is 
 reads; deduplication by `id` and `solid_account` keeps the latest copy. The conformance test states
 this with a `Lookback` that sets no lower bound for this stream.
 
-A full refresh reads every day from `start_date` and saves no state.
+A full refresh reads every day from `start_date` up to `end_date` or today and saves no state.
 
 ### financial_entries
 

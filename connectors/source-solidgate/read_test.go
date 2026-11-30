@@ -76,6 +76,40 @@ func TestReadResumeLookbackOption(t *testing.T) {
 	assert.Equal(t, []string{"apm-orders 2026-10-17", "apm-orders 2026-10-18"}, h.list())
 }
 
+func TestReadStopsAtEndDate(t *testing.T) {
+	srv, h := fixtureServer(t, nil)
+	src := testSource(srv)
+	cfg := `{"accounts":[{"name":"acme_test","public_key":"api_pk_test","secret_key":"api_sk_test"}],"start_date":"2026-10-15","end_date":"2026-10-16"}`
+	out := runReadConfig(t, src, cfg, configured(t, src, synclet.SyncModeFullRefresh, streamAPMOrders), nil)
+	require.NoError(t, out.Err)
+	assert.Equal(t, []string{"apm-orders 2026-10-15", "apm-orders 2026-10-16"}, h.list())
+	assert.Empty(t, out.States())
+}
+
+// TestReadIncrementalBackfillToEndDate: an incremental read of a past period
+// saves its last day, end_date, and a later read with a saved day after
+// end_date requests nothing.
+func TestReadIncrementalBackfillToEndDate(t *testing.T) {
+	srv, h := fixtureServer(t, nil)
+	src := testSource(srv)
+	cfg := `{"accounts":[{"name":"acme_test","public_key":"api_pk_test","secret_key":"api_sk_test"}],"start_date":"2026-10-14","end_date":"2026-10-16"}`
+	cat := configured(t, src, synclet.SyncModeIncremental, streamAPMOrders)
+	out := runReadConfig(t, src, cfg, cat, nil)
+	require.NoError(t, out.Err)
+	assert.Equal(t, []string{"apm-orders 2026-10-14", "apm-orders 2026-10-15", "apm-orders 2026-10-16"}, h.list())
+	states := out.States()
+	require.Len(t, states, 3)
+	assert.JSONEq(t, `{"accounts":{"acme_test":{"day":"2026-10-16"}}}`, string(states[2].Stream.StreamState))
+
+	srv, h = fixtureServer(t, nil)
+	src = testSource(srv)
+	cfg = `{"accounts":[{"name":"acme_test","public_key":"api_pk_test","secret_key":"api_sk_test"}],"start_date":"2026-10-01","end_date":"2026-10-10","lookback_days":0}`
+	out = runReadConfig(t, src, cfg, cat, savedDay(streamAPMOrders, "2026-10-17"))
+	require.NoError(t, out.Err)
+	assert.Empty(t, h.list())
+	assert.Empty(t, out.States())
+}
+
 func TestReadResumeNotBeforeStartDate(t *testing.T) {
 	srv, h := fixtureServer(t, nil)
 	src := testSource(srv)
