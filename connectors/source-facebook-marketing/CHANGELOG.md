@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.1.1...source-facebook-marketing-v0.2.0) (2026-12-01)
+
+
+### Features
+
+* **source-facebook-marketing:** credentials, several access tokens e… ([c70ede0](https://github.com/synclet-io/connectors/commit/c70ede0ae1fbae9532e47451679646351757539e))
+* **source-facebook-marketing:** credentials, several access tokens each with its own ad accounts ([b442aef](https://github.com/synclet-io/connectors/commit/b442aefb8e14d791950a6fc0ddab058bce90774c))
+
 ## [0.1.1](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.1.0...source-facebook-marketing-v0.1.1) (2026-10-19)
 
 
