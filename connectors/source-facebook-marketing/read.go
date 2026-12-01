@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -10,58 +11,142 @@ import (
 	synclet "github.com/synclet-io/synclet-go-sdk"
 )
 
-// Read emits every configured stream in catalog order, reading accounts and
-// businesses one after another.
+// Read emits every configured stream in catalog order, reading credentials,
+// and the accounts and businesses of each, one after another. A credential
+// whose read fails is skipped for the rest of the read; the read goes on with
+// the other credentials and then fails with an error naming each skipped one.
 func (s Source) Read(ctx context.Context, cfg Config, catalog *synclet.ConfiguredCatalog, state *synclet.InputState, em *synclet.Emitter) error {
 	if err := cfg.validate(); err != nil {
 		return synclet.ConfigError(err)
 	}
-	c := s.apiClient(cfg)
+	creds := cfg.credentials()
+	clients := make([]*apiClient, len(creds))
+	for i, cr := range creds {
+		clients[i] = s.apiClient(cfg, cr.AccessToken)
+	}
+	failed := make([]error, len(creds))
 	for _, cs := range catalog.Streams {
 		desc := cs.Stream.Descriptor()
 		d, ok := streamByName(desc.Name)
 		if !ok {
 			return synclet.ConfigError(fmt.Errorf("unknown stream %q", desc.Name))
 		}
-		var err error
-		switch d.kind {
-		case kindInsights:
-			err = s.readInsights(ctx, c, cfg, d, cs, state, em)
-		case kindAdAccounts:
-			err = readAdAccounts(ctx, c, cfg, d, desc, em)
-		case kindEdge:
-			err = readEdge(ctx, c, cfg, d, desc, em)
-		case kindBusinessCredits:
-			err = s.readBusinessCredits(ctx, c, cfg, d, desc, em)
+		// The state of an insights stream is shared by every credential.
+		var st *insightsState
+		if d.kind == kindInsights && cs.SyncMode == synclet.SyncModeIncremental {
+			loaded, err := loadInsightsState(desc, state)
+			if err != nil {
+				return err
+			}
+			st = &loaded
 		}
-		if err != nil {
-			return err
+		for i, cr := range creds {
+			if failed[i] != nil {
+				continue
+			}
+			err := s.readStream(ctx, clients[i], cfg, cr, d, desc, st, em)
+			if err == nil {
+				continue
+			}
+			// With one credential there is nothing else to read.
+			var ee *emitError
+			if ctx.Err() != nil || errors.As(err, &ee) || len(creds) == 1 {
+				return err
+			}
+			failed[i] = fmt.Errorf("%s: %w", cr.label(i), err)
+			if err := em.Log(synclet.LogLevelError, failed[i].Error()+"; its other streams are skipped"); err != nil {
+				return err
+			}
 		}
 	}
+	return newCredentialsError(failed)
+}
+
+// readStream reads one stream of one credential. st is the state of an
+// incremental insights stream, else nil.
+func (s Source) readStream(ctx context.Context, c *apiClient, cfg Config, cr Credential, d streamDef, desc synclet.StreamDescriptor, st *insightsState, em *synclet.Emitter) error {
+	switch d.kind {
+	case kindInsights:
+		return s.readInsights(ctx, c, cfg, cr.accounts(), d, desc, st, em)
+	case kindAdAccounts:
+		return readAdAccounts(ctx, c, cr.accounts(), d, desc, em)
+	case kindEdge:
+		return readEdge(ctx, c, cr.accounts(), d, desc, em)
+	case kindBusinessCredits:
+		return s.readBusinessCredits(ctx, c, cr.BusinessIDs, d, desc, em)
+	}
 	return nil
+}
+
+// emitError is a message the emitter failed to write. It ends the read: no
+// other credential could be emitted either.
+type emitError struct{ err error }
+
+func (e *emitError) Error() string { return e.err.Error() }
+func (e *emitError) Unwrap() error { return e.err }
+
+// emitted marks a failed write of the emitter as an emitError.
+func emitted(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &emitError{err: err}
+}
+
+// credentialsError is the error of a read some of whose credentials failed.
+// It unwraps to each failure, so it is a config error when one of them is: a
+// retry cannot fix a credential and would read every other one again.
+type credentialsError struct {
+	errs  []error
+	total int
+}
+
+func (e *credentialsError) Error() string {
+	msgs := make([]string, len(e.errs))
+	for i, err := range e.errs {
+		msgs[i] = err.Error()
+	}
+	return fmt.Sprintf("%d of %d credentials failed, the others were read: %s", len(e.errs), e.total, strings.Join(msgs, "; "))
+}
+
+func (e *credentialsError) Unwrap() []error { return e.errs }
+
+// newCredentialsError returns the error of the credentials whose entries of
+// failed are set, or nil when none is.
+func newCredentialsError(failed []error) error {
+	var errs []error
+	for _, err := range failed {
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) == 0 {
+		return nil
+	}
+	return &credentialsError{errs: errs, total: len(failed)}
 }
 
 func fieldsQuery(names []string) url.Values {
 	return url.Values{"fields": {strings.Join(names, ",")}}
 }
 
-func readAdAccounts(ctx context.Context, c *apiClient, cfg Config, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
-	for _, acct := range cfg.accounts() {
+func readAdAccounts(ctx context.Context, c *apiClient, accounts []string, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
+	for _, acct := range accounts {
 		var obj map[string]any
 		if err := c.get(ctx, "act_"+acct, fieldsQuery(d.requestFields()), &obj); err != nil {
 			return fmt.Errorf("%s: %w", d.name, err)
 		}
 		if err := em.Record(desc, record(d.fields, obj)); err != nil {
-			return err
+			return emitted(err)
 		}
 	}
 	return nil
 }
 
-func readEdge(ctx context.Context, c *apiClient, cfg Config, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
-	for _, acct := range cfg.accounts() {
+func readEdge(ctx context.Context, c *apiClient, accounts []string, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
+	for _, acct := range accounts {
 		err := c.list(ctx, "act_"+acct+"/"+d.edge, fieldsQuery(d.requestFields()), func(obj map[string]any) error {
-			return em.Record(desc, record(d.fields, obj))
+			return emitted(em.Record(desc, record(d.fields, obj)))
 		})
 		if err != nil {
 			return fmt.Errorf("%s: %w", d.name, err)
@@ -77,17 +162,17 @@ var creditRequestFields = append([]string{
 	"send_bill_to_biz_name", "is_automated_experience", "is_access_revoked",
 }, creditAmountPrefixes...)
 
-func (s Source) readBusinessCredits(ctx context.Context, c *apiClient, cfg Config, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
+func (s Source) readBusinessCredits(ctx context.Context, c *apiClient, businesses []string, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
 	now := time.Now
 	if s.now != nil {
 		now = s.now
 	}
 	readAt := now().UTC().Format(time.RFC3339)
-	for _, biz := range cfg.BusinessIDs {
+	for _, biz := range businesses {
 		err := c.list(ctx, biz+"/extendedcredits", fieldsQuery(creditRequestFields), func(obj map[string]any) error {
 			flat := flattenCredit(obj)
 			flat["date_created"] = readAt
-			return em.Record(desc, record(d.fields, flat))
+			return emitted(em.Record(desc, record(d.fields, flat)))
 		})
 		if err != nil {
 			return fmt.Errorf("%s: business %s: %w", d.name, biz, err)

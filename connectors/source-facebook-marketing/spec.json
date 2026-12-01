@@ -5,13 +5,13 @@
     "properties": {
       "access_token": {
         "airbyte_secret": true,
-        "description": "Long-lived user or system-user access token with the ads_read permission. It is sent in the Authorization header.",
+        "description": "Long-lived user or system-user access token with the ads_read permission. It is sent in the Authorization header. Required unless credentials is set.",
         "order": 0,
         "title": "Access Token",
         "type": "string"
       },
       "account_ids": {
-        "description": "Ad accounts to read, with or without the act_ prefix.",
+        "description": "Ad accounts the access token reads, with or without the act_ prefix. Required unless credentials is set.",
         "examples": [
           "act_1234567890"
         ],
@@ -23,24 +23,71 @@
         "type": "array"
       },
       "business_ids": {
-        "description": "Businesses whose extended credits the business_extended_credits stream reads.",
+        "description": "Businesses whose extended credits the business_extended_credits stream reads with the access token.",
         "items": {
           "type": "string"
         },
-        "order": 5,
+        "order": 2,
         "title": "Business IDs",
+        "type": "array"
+      },
+      "credentials": {
+        "description": "Access tokens, each with the ad accounts and businesses it reads, in place of access_token, account_ids and business_ids. A credential whose read fails is skipped; the others are read and the sync then fails naming it.",
+        "items": {
+          "properties": {
+            "access_token": {
+              "airbyte_secret": true,
+              "description": "Long-lived user or system-user access token with the ads_read permission.",
+              "order": 1,
+              "title": "Access Token",
+              "type": "string"
+            },
+            "account_ids": {
+              "description": "Ad accounts the token reads, with or without the act_ prefix; an account belongs to one credential only.",
+              "items": {
+                "type": "string"
+              },
+              "order": 2,
+              "title": "Ad Account IDs",
+              "type": "array"
+            },
+            "business_ids": {
+              "description": "Businesses whose extended credits the token reads.",
+              "items": {
+                "type": "string"
+              },
+              "order": 3,
+              "title": "Business IDs",
+              "type": "array"
+            },
+            "name": {
+              "description": "Name of the credential in errors, unique within this source; empty names it by its position.",
+              "order": 0,
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          "required": [
+            "access_token",
+            "account_ids"
+          ],
+          "title": "Credential",
+          "type": "object"
+        },
+        "order": 3,
+        "title": "Credentials",
         "type": "array"
       },
       "end_date": {
         "description": "Last day, YYYY-MM-DD, whose insights are read; empty reads up to today.",
         "format": "date",
-        "order": 3,
+        "order": 5,
         "title": "End Date",
         "type": "string"
       },
       "graph_api_base_url": {
         "description": "Replaces https://graph.facebook.com, for example to send requests through a proxy; the API version path is appended.",
-        "order": 6,
+        "order": 7,
         "title": "Graph API Base URL",
         "type": "string"
       },
@@ -62,14 +109,14 @@
           ],
           "type": "object"
         },
-        "order": 7,
+        "order": 8,
         "title": "Extra Request Headers",
         "type": "array"
       },
       "lookback_days": {
         "default": 28,
         "description": "Days before the saved date_start an incremental insights read starts again, since Meta still changes insights for about 28 days.",
-        "order": 4,
+        "order": 6,
         "title": "Lookback Days",
         "type": "integer"
       },
@@ -79,14 +126,12 @@
           "2026-01-01"
         ],
         "format": "date",
-        "order": 2,
+        "order": 4,
         "title": "Start Date",
         "type": "string"
       }
     },
     "required": [
-      "access_token",
-      "account_ids",
       "start_date"
     ],
     "title": "Facebook Marketing Source Spec",

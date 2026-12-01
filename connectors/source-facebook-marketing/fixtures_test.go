@@ -17,6 +17,7 @@ import (
 // Synthetic identifiers of the fixtures; none belongs to a real account.
 const (
 	testToken    = "test-access-token"
+	testToken2   = "test-access-token-2"
 	testAccountA = "1111111111"
 	testAccountB = "2222222222"
 	testBusiness = "3333333333"
@@ -36,6 +37,7 @@ type apiRequest struct {
 	path   string
 	query  url.Values
 	form   url.Values
+	token  string // the bearer token of the Authorization header
 }
 
 // hits records the requests the fixture server received, in order.
@@ -84,8 +86,8 @@ func runID(acct string, form url.Values) string {
 //
 // overrides["METHOD path"] replaces the default with its fixtures in order,
 // repeating the last. A request without the test token in its Authorization
-// header gets error 190; one that carries access_token in its URL or form
-// fails the test.
+// header (testToken or testToken2) gets error 190; one that carries
+// access_token in its URL or form fails the test.
 func fixtureServer(t *testing.T, overrides map[string][]fixture) (*httptest.Server, *hits) {
 	t.Helper()
 	h := &hits{}
@@ -103,7 +105,8 @@ func fixtureServer(t *testing.T, overrides map[string][]fixture) (*httptest.Serv
 			http.NotFound(w, r)
 			return
 		}
-		h.add(apiRequest{method: r.Method, path: p, query: r.URL.Query(), form: r.PostForm})
+		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		h.add(apiRequest{method: r.Method, path: p, query: r.URL.Query(), form: r.PostForm, token: token})
 		key := r.Method + " " + p
 		var f fixture
 		mu.Lock()
@@ -113,7 +116,7 @@ func fixtureServer(t *testing.T, overrides map[string][]fixture) (*httptest.Serv
 			served[key]++
 		}
 		mu.Unlock()
-		if r.Header.Get("Authorization") != "Bearer "+testToken {
+		if token != testToken && token != testToken2 {
 			f, overridden = fixture{status: http.StatusBadRequest, file: "errors/invalid_token"}, true
 		}
 		if !overridden {
