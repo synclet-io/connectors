@@ -64,6 +64,11 @@ func TestThrottle(t *testing.T) {
 			calls: 1, err: "HTTP 400 code 100/33",
 		},
 		{
+			name:  "code 2637 of report rows not ready yet is retried",
+			seq:   []fixture{{status: http.StatusBadRequest, file: "errors/report_not_ready"}, ok},
+			calls: 2, waits: []time.Duration{time.Second},
+		},
+		{
 			name:  "5xx is retried",
 			seq:   []fixture{{status: http.StatusServiceUnavailable, file: "errors/no_account"}, ok},
 			calls: 2, waits: []time.Duration{time.Second},

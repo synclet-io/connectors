@@ -38,8 +38,10 @@ func isThrottleCode(code int) bool {
 	return throttleCodes[code] || (code >= 80000 && code <= 80014)
 }
 
-// transientCodes are Graph API error codes Meta documents as temporary.
-var transientCodes = map[int]bool{1: true, 2: true}
+// transientCodes are Graph API error codes of temporary failures: 1 and 2,
+// which Meta documents as temporary, and 2637, which the rows of a report job
+// can answer for a while after the job reports completion.
+var transientCodes = map[int]bool{1: true, 2: true, 2637: true}
 
 // apiClient sends authenticated requests to the Graph API. The access token
 // travels only in the Authorization header, never in a URL or a form.

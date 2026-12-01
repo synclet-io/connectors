@@ -112,7 +112,9 @@ Meta still changes insights for about 28 days, and breakdowns older than 13 mont
 
 Each insights stream creates one asynchronous report job per account (`POST act_<id>/insights` with
 `level`, `time_increment=1`, `time_range`, `fields` and `breakdowns`), polls it every 2 seconds until
-`async_status` is `Job Completed` with `async_percent_completion` 100, then pages its rows. A `Job Failed` or `Job Skipped` job, or one
+`async_status` is `Job Completed` with `async_percent_completion` 100, then pages its rows; Meta may still
+answer those pages with error 2637 (`The adreport job is not completed yet`) for a while, and such a
+page is requested again like a transient error. A `Job Failed` or `Job Skipped` job, or one
 still unfinished after 1800 polls, is created again up to 3 times; after that the stream fails with
 an error that names the stream, the account and the range, such as
 `ad_insights: account act_1234567890 2026-09-20..2026-10-18: report job ended with "Job Failed" 4 times`.
@@ -139,7 +141,7 @@ Meta reports rate limiting with Graph error codes 4, 17, 32, 613 and 80000-80014
 and sometimes 200, not 429. Such a response is retried up to 5 times after the longest wait the
 headers name: `estimated_time_to_regain_access` (minutes) in `X-Business-Use-Case-Usage` and
 `reset_time_duration` (seconds) in `X-Ad-Account-Usage`, at most an hour. Without them, and for 5xx
-responses, transient errors (codes 1, 2) and transport errors, the delay starts at 5 seconds and
+responses, transient errors (codes 1, 2, 2637) and transport errors, the delay starts at 5 seconds and
 doubles. HTTP 429 without one of those codes and every other error fail at once; error 190 is
 reported as an invalid or expired access token.
 

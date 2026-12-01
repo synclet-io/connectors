@@ -113,6 +113,32 @@ func TestReadInsights(t *testing.T) {
 		assert.Empty(t, records(t, out, streamAdInsights))
 	})
 
+	notReady := fixture{status: http.StatusBadRequest, file: "errors/report_not_ready"}
+	pages := "GET " + runA + "/insights"
+
+	t.Run("rows not ready yet are requested again", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{pages: {
+			notReady, {file: "report_runs/" + runA + "/insights"}, {file: "report_runs/" + runA + "/insights_p2"},
+		}})
+		src, w := testSource(srv)
+		out := runRead(t, src, testConfig(t, onlyAccountA), configured(t, src, synclet.SyncModeFullRefresh, streamAdInsights), nil)
+		require.NoError(t, out.Err)
+		assert.Len(t, requestsOf(h, http.MethodPost, insightsA), 1, "the job is not created again")
+		assert.Len(t, requestsOf(h, http.MethodGet, runA+"/insights"), 3)
+		assert.Equal(t, []time.Duration{time.Second}, w.list())
+		assert.Len(t, records(t, out, streamAdInsights), 8)
+	})
+
+	t.Run("rows that stay not ready fail the stream naming account and range", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{pages: {notReady}})
+		src, _ := testSource(srv)
+		out := runRead(t, src, testConfig(t, onlyAccountA), configured(t, src, synclet.SyncModeFullRefresh, streamAdInsights), nil)
+		require.Error(t, out.Err)
+		assert.Contains(t, out.Err.Error(),
+			"ad_insights: account act_1111111111 2026-10-14..2026-10-18: GET "+runA+"/insights: HTTP 400 code 2637/1815107: The adreport job is not completed yet")
+		assert.Len(t, requestsOf(h, http.MethodGet, runA+"/insights"), 1+retries)
+	})
+
 	t.Run("breakdown stream", func(t *testing.T) {
 		srv, h := fixtureServer(t, nil)
 		src, _ := testSource(srv)

@@ -138,7 +138,10 @@ func (s Source) readReport(ctx context.Context, c *apiClient, d streamDef, acct,
 			return fmt.Errorf("%s: account act_%s %s..%s: %w", d.name, acct, since, until, err)
 		}
 		if st == statusCompleted {
-			return c.list(ctx, id+"/insights", nil, fn)
+			if err := c.list(ctx, id+"/insights", nil, fn); err != nil {
+				return fmt.Errorf("%s: account act_%s %s..%s: %w", d.name, acct, since, until, err)
+			}
+			return nil
 		}
 		status = st
 	}
