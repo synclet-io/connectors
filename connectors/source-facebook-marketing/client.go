@@ -52,7 +52,8 @@ type apiClient struct {
 	wait       func(ctx context.Context, d time.Duration) error
 }
 
-func (s Source) apiClient(cfg Config) *apiClient {
+// apiClient returns a client that sends token to the Graph API of cfg.
+func (s Source) apiClient(cfg Config, token string) *apiClient {
 	root := cfg.GraphAPIBaseURL
 	if root == "" {
 		root = s.baseURL
@@ -63,7 +64,7 @@ func (s Source) apiClient(cfg Config) *apiClient {
 	c := &apiClient{
 		http:       s.client,
 		root:       strings.TrimRight(root, "/") + "/" + apiVersion + "/",
-		token:      cfg.AccessToken,
+		token:      token,
 		headers:    cfg.GraphAPIHeaders,
 		retryDelay: s.retryDelay,
 		wait:       s.wait,

@@ -74,7 +74,7 @@ func TestThrottle(t *testing.T) {
 			srv, h := fixtureServer(t, map[string][]fixture{"GET " + path: tt.seq})
 			src, w := testSource(srv)
 			var out map[string]any
-			err := src.apiClient(Config{AccessToken: testToken}).get(t.Context(), path, nil, &out)
+			err := src.apiClient(Config{}, testToken).get(t.Context(), path, nil, &out)
 			if tt.err != "" {
 				require.ErrorContains(t, err, tt.err)
 			} else {
@@ -91,7 +91,7 @@ func TestInvalidTokenIsConfigError(t *testing.T) {
 	srv, h := fixtureServer(t, nil)
 	src, w := testSource(srv)
 	var out map[string]any
-	err := src.apiClient(Config{AccessToken: "expired-token"}).get(t.Context(), "me", nil, &out)
+	err := src.apiClient(Config{}, "expired-token").get(t.Context(), "me", nil, &out)
 	require.ErrorContains(t, err, "invalid or expired access token (GET me: HTTP 400 code 190/463")
 	assert.Len(t, h.list(), 1, "error 190 is not retried")
 	assert.Empty(t, w.list())
@@ -109,12 +109,11 @@ func TestRequestHeaders(t *testing.T) {
 	src, _ := testSource(srv)
 	src.baseURL = "http://unused.invalid"
 	cfg := Config{
-		AccessToken:     testToken,
 		GraphAPIBaseURL: srv.URL + "/",
 		GraphAPIHeaders: []Header{{Name: "X-Proxy-Key", Value: "proxy-secret"}},
 	}
 	var out map[string]any
-	require.NoError(t, src.apiClient(cfg).get(t.Context(), "me", nil, &out))
+	require.NoError(t, src.apiClient(cfg, testToken).get(t.Context(), "me", nil, &out))
 	assert.Equal(t, "/"+apiVersion+"/me", gotPath, "graph_api_base_url replaces the host and keeps the version")
 	assert.Equal(t, "proxy-secret", got.Get("X-Proxy-Key"))
 	assert.Equal(t, "Bearer "+testToken, got.Get("Authorization"))

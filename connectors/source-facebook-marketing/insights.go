@@ -88,21 +88,16 @@ func insightsRange(cfg Config, saved accountState, today time.Time) (since, unti
 	return since, until, nil
 }
 
-// readInsights reads an insights stream one account at a time. An
-// incremental read saves the state of every account after each account.
-func (s Source) readInsights(ctx context.Context, c *apiClient, cfg Config, d streamDef, cs synclet.ConfiguredStream, state *synclet.InputState, em *synclet.Emitter) error {
-	desc := cs.Stream.Descriptor()
-	incremental := cs.SyncMode == synclet.SyncModeIncremental
-	st := insightsState{Accounts: map[string]accountState{}}
-	if incremental {
-		var err error
-		if st, err = loadInsightsState(desc, state); err != nil {
-			return err
-		}
-	}
+// readInsights reads an insights stream for accounts, one at a time. st is
+// the state of an incremental read, saved with every account after each
+// account; it is nil for a full refresh.
+func (s Source) readInsights(ctx context.Context, c *apiClient, cfg Config, accounts []string, d streamDef, desc synclet.StreamDescriptor, st *insightsState, em *synclet.Emitter) error {
 	today := s.today()
-	for _, acct := range cfg.accounts() {
-		saved := st.Accounts[acct]
+	for _, acct := range accounts {
+		var saved accountState
+		if st != nil {
+			saved = st.Accounts[acct]
+		}
 		since, until, err := insightsRange(cfg, saved, today)
 		if err != nil {
 			return synclet.ConfigError(fmt.Errorf("%s: account act_%s: %w", d.name, acct, err))
@@ -116,16 +111,16 @@ func (s Source) readInsights(ctx context.Context, c *apiClient, cfg Config, d st
 					return nil
 				}
 				latest = max(latest, day)
-				return em.Record(desc, record(d.fields, obj))
+				return emitted(em.Record(desc, record(d.fields, obj)))
 			})
 			if err != nil {
 				return err
 			}
 		}
-		if incremental {
+		if st != nil {
 			st.Accounts[acct] = accountState{DateStart: latest}
-			if err := em.StreamState(desc, st); err != nil {
-				return err
+			if err := em.StreamState(desc, *st); err != nil {
+				return emitted(err)
 			}
 		}
 	}

@@ -18,12 +18,13 @@ every few months and retires each about two years later; bump the constant and r
 
 | Key | Required | Meaning |
 |---|---|---|
-| `access_token` | yes | Long-lived user or system-user token with `ads_read`. Sent only as `Authorization: Bearer <token>`, never in a URL |
-| `account_ids` | yes | Ad accounts to read, with or without the `act_` prefix |
+| `access_token` | yes, unless `credentials` | Long-lived user or system-user token with `ads_read`. Sent only as `Authorization: Bearer <token>`, never in a URL |
+| `account_ids` | yes, unless `credentials` | Ad accounts the token reads, with or without the `act_` prefix |
+| `business_ids` | no | Businesses whose extended credits `business_extended_credits` reads with the token |
+| `credentials` | no | Several tokens, each with its own accounts and businesses, in place of the three keys above; see [Several access tokens](#several-access-tokens) |
 | `start_date` | yes | First day of the insights streams, `YYYY-MM-DD` |
 | `end_date` | no | Last day of the insights streams; empty reads up to today |
 | `lookback_days` | no | Days before the saved `date_start` an incremental read starts again (default 28) |
-| `business_ids` | no | Businesses whose extended credits `business_extended_credits` reads |
 | `graph_api_base_url` | no | Replaces `https://graph.facebook.com`, for example a proxy; `/v26.0/` is appended |
 | `graph_api_headers` | no | Extra headers for every request, `[{"name": "...", "value": "..."}]` |
 
@@ -33,7 +34,37 @@ every few months and retires each about two years later; bump the constant and r
 
 `check` requests `me` (an invalid or expired token fails as such), `me/permissions` (fails with
 `missing ads_read permission` unless `ads_read` is granted) and every ad account (fails with
-`ad account act_<id> not accessible` for an unknown account or one the token cannot read).
+`ad account act_<id> not accessible` for an unknown account or one the token cannot read). With
+`credentials` it checks each credential and names every one that fails.
+
+### Several access tokens
+
+`credentials` reads ad accounts that no single token can reach, such as those of several business
+managers, in one source:
+
+```json
+{
+  "credentials": [
+    {"name": "bm-1", "access_token": "<token 1>", "account_ids": ["act_1234567890"], "business_ids": ["9876543210"]},
+    {"name": "bm-2", "access_token": "<token 2>", "account_ids": ["act_2345678901", "act_3456789012"]}
+  ],
+  "start_date": "2026-01-01"
+}
+```
+
+Each credential needs `access_token` and `account_ids`; `name` is optional and names the credential
+in errors, which otherwise say `credentials[<index>]`. An ad account or business belongs to one
+credential only. A configuration sets either `credentials` or `access_token`, `account_ids` and
+`business_ids`. `graph_api_base_url`, `graph_api_headers` and the dates apply to every credential.
+Records carry `account_id` as before, and the insights state keeps one entry per account whatever
+credential reads it, so moving an account to another credential keeps its state.
+
+A credential whose read fails, say with an expired token or after the throttling retries, is skipped
+for the rest of the sync: a log line names it, and the other credentials are read and save their
+state. The sync then fails with an error that names each skipped credential, such as
+`1 of 2 credentials failed, the others were read: credentials "bm-1": ad_accounts: invalid or expired access token (...)`.
+The failure is a config error when one of the skipped credentials failed with one, so the platform
+does not retry a sync a retry cannot fix; otherwise it is a system error.
 
 `meta.json` lists only `graph.facebook.com` in `allowed_hosts`: the field takes literal host names
 and has no way to name a host taken from the configuration, so a proxy in `graph_api_base_url` is not
@@ -42,8 +73,8 @@ host itself.
 
 ## Streams
 
-Every stream is in the namespace `facebook_marketing`. Accounts and businesses are read one after
-another.
+Every stream is in the namespace `facebook_marketing`. Credentials, and the accounts and businesses
+of each, are read one after another.
 
 | Stream | Request | Sync modes | Primary key |
 |---|---|---|---|
