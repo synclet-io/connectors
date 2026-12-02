@@ -239,7 +239,7 @@ func TestInsightsLookback(t *testing.T) {
 	})
 
 	t.Run("an account without rows moves on and logs each report", func(t *testing.T) {
-		srv, h := fixtureServer(t, map[string][]fixture{"GET run-" + testAccountB + "-ad/insights": {{file: "report_runs/no_rows"}}})
+		srv, _ := fixtureServer(t, map[string][]fixture{"GET run-" + testAccountB + "-ad/insights": {{file: "report_runs/no_rows"}}})
 		src, _ := testSource(srv)
 		cfg := testConfig(t, func(c *Config) { c.LookbackDays = lookback(1) })
 		cat := configured(t, src, synclet.SyncModeIncremental, streamAdInsights)
@@ -263,7 +263,7 @@ func TestInsightsLookback(t *testing.T) {
 
 		next, err := json.Marshal([]any{states[1]})
 		require.NoError(t, err)
-		srv, h = fixtureServer(t, nil)
+		srv, h := fixtureServer(t, nil)
 		src, _ = testSource(srv)
 		out = runRead(t, src, cfg, cat, next)
 		require.NoError(t, out.Err)
