@@ -1,16 +1,18 @@
 package main
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	synclet "github.com/synclet-io/synclet-go-sdk"
 )
 
 func TestConfigValidate(t *testing.T) {
 	neg := -1
 	valid := func(edit func(*Config)) Config {
-		c := Config{AccessToken: "x", AccountIDs: []string{"act_123", "456"}, StartDate: "2026-01-31"}
+		c := Config{Credentials: []Credential{{AccessToken: "x", AccountIDs: []string{"act_123", "456"}}}, StartDate: "2026-01-31"}
 		if edit != nil {
 			edit(&c)
 		}
@@ -22,17 +24,15 @@ func TestConfigValidate(t *testing.T) {
 		err  string
 	}{
 		{name: "valid", cfg: valid(nil)},
-		{name: "no access_token", cfg: valid(func(c *Config) { c.AccessToken = "" }), err: "access_token is required"},
-		{name: "no accounts", cfg: valid(func(c *Config) { c.AccountIDs = nil }), err: "account_ids needs at least one ad account id"},
-		{name: "bad account", cfg: valid(func(c *Config) { c.AccountIDs = []string{"act_12a"} }), err: `account id "act_12a" is not a number`},
-		{name: "bad business", cfg: valid(func(c *Config) { c.BusinessIDs = []string{"biz"} }), err: `business id "biz" is not a number`},
+		{name: "no credentials", cfg: valid(func(c *Config) { c.Credentials = nil }), err: "credentials needs at least one credential"},
+		{name: "empty credential", cfg: valid(func(c *Config) { c.Credentials = []Credential{{}} }), err: "credentials[0]: access_token is required\ncredentials[0]: account_ids needs at least one ad account id"},
 		{name: "no start_date", cfg: valid(func(c *Config) { c.StartDate = "" }), err: "start_date is required"},
 		{name: "bad start_date", cfg: valid(func(c *Config) { c.StartDate = "2026-1-31" }), err: `start_date "2026-1-31" is not a YYYY-MM-DD date`},
 		{name: "bad end_date", cfg: valid(func(c *Config) { c.EndDate = "2026-02-30" }), err: `end_date "2026-02-30" is not a YYYY-MM-DD date`},
 		{name: "end before start", cfg: valid(func(c *Config) { c.EndDate = "2026-01-30" }), err: "end_date 2026-01-30 is before start_date 2026-01-31"},
 		{name: "negative lookback", cfg: valid(func(c *Config) { c.LookbackDays = &neg }), err: "lookback_days -1 is negative"},
 		{name: "bad base URL", cfg: valid(func(c *Config) { c.GraphAPIBaseURL = "graph.example.com" }), err: "graph_api_base_url"},
-		{name: "account listed twice", cfg: valid(func(c *Config) { c.AccountIDs = []string{"act_123", "123"} }), err: "ad account act_123 is listed twice"},
+		{name: "account listed twice", cfg: valid(func(c *Config) { c.Credentials[0].AccountIDs = []string{"act_123", "123"} }), err: "credentials[0]: ad account act_123 is listed twice"},
 		{name: "header without name", cfg: valid(func(c *Config) { c.GraphAPIHeaders = []Header{{Value: "v"}} }), err: "graph_api_headers[0] has no name"},
 	}
 	for _, tt := range tests {
@@ -67,8 +67,6 @@ func TestConfigValidateCredentials(t *testing.T) {
 		err  string
 	}{
 		{name: "valid", cfg: valid(nil)},
-		{name: "both forms", cfg: valid(func(c *Config) { c.AccessToken = "z" }), err: "set credentials or access_token with account_ids and business_ids, not both"},
-		{name: "top-level accounts with credentials", cfg: valid(func(c *Config) { c.AccountIDs = []string{"1"} }), err: "not both"},
 		{name: "no access_token", cfg: valid(func(c *Config) { c.Credentials[1].AccessToken = "" }), err: "credentials[1]: access_token is required"},
 		{name: "no accounts", cfg: valid(func(c *Config) { c.Credentials[0].AccountIDs = nil }), err: `credentials "first": account_ids needs at least one ad account id`},
 		{name: "bad account", cfg: valid(func(c *Config) { c.Credentials[1].AccountIDs = []string{"act_4x"} }), err: `credentials[1]: account id "act_4x" is not a number`},
@@ -98,15 +96,29 @@ func TestConfigValidateCredentials(t *testing.T) {
 }
 
 func TestConfigCredentials(t *testing.T) {
-	c := Config{AccessToken: "x", AccountIDs: []string{"act_123", " 456 "}, BusinessIDs: []string{"789"}}
-	creds := c.credentials()
-	require.Len(t, creds, 1, "the top-level fields are one credential")
-	assert.Equal(t, Credential{AccessToken: "x", AccountIDs: []string{"act_123", " 456 "}, BusinessIDs: []string{"789"}}, creds[0])
-	assert.Equal(t, []string{"123", "456"}, creds[0].accounts())
-	assert.Equal(t, defaultLookbackDays, c.lookback())
+	c := Credential{AccessToken: "x", AccountIDs: []string{"act_123", " 456 "}}
+	assert.Equal(t, []string{"123", "456"}, c.accounts())
+	assert.Equal(t, `credentials "a"`, Credential{Name: "a"}.label(0))
+	assert.Equal(t, "credentials[1]", Credential{}.label(1))
+	assert.Equal(t, defaultLookbackDays, Config{}.lookback())
+}
 
-	c = Config{Credentials: []Credential{{Name: "a"}, {}}}
-	assert.Equal(t, c.Credentials, c.credentials())
-	assert.Equal(t, `credentials "a"`, c.Credentials[0].label(0))
-	assert.Equal(t, "credentials[1]", c.Credentials[1].label(1))
+func TestConfigWithoutCredentials(t *testing.T) {
+	var c Config
+	require.NoError(t, json.Unmarshal([]byte(`{"access_token":"x","account_ids":["act_123"],"start_date":"2026-01-31"}`), &c))
+	assert.EqualError(t, c.validate(), "credentials needs at least one credential",
+		"access_token and account_ids outside credentials are not read")
+}
+
+func TestSpecCredentials(t *testing.T) {
+	spec, err := Source{}.Spec(t.Context())
+	require.NoError(t, err)
+	cs := spec.ConnectionSpecification
+	assert.Contains(t, cs.Required, synclet.PropertyName("credentials"))
+	for _, key := range []synclet.PropertyName{"access_token", "account_ids", "business_ids"} {
+		assert.NotContains(t, cs.Properties.Properties, key, "%s is set only inside credentials", key)
+	}
+	raw, err := json.Marshal(cs.Properties.Properties["credentials"].Default)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{}]`, string(raw), "the form of a new source opens with one credential")
 }

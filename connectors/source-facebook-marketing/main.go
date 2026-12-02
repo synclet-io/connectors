@@ -24,12 +24,15 @@ type Source struct {
 
 func main() { cli.RunSource(Source{}) }
 
-func (s Source) today() time.Time {
-	now := time.Now
+func (s Source) clock() time.Time {
 	if s.now != nil {
-		now = s.now
+		return s.now()
 	}
-	return now().UTC().Truncate(24 * time.Hour)
+	return time.Now()
+}
+
+func (s Source) today() time.Time {
+	return s.clock().UTC().Truncate(24 * time.Hour)
 }
 
 // sleep waits for d or until ctx ends.

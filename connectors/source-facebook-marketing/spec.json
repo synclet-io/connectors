@@ -3,36 +3,11 @@
   "connectionSpecification": {
     "description": "Reads Meta ad accounts, campaigns, ad sets, ads, creatives, business extended credits and daily ad insights from the Facebook Marketing API.",
     "properties": {
-      "access_token": {
-        "airbyte_secret": true,
-        "description": "Long-lived user or system-user access token with the ads_read permission. It is sent in the Authorization header. Required unless credentials is set.",
-        "order": 0,
-        "title": "Access Token",
-        "type": "string"
-      },
-      "account_ids": {
-        "description": "Ad accounts the access token reads, with or without the act_ prefix. Required unless credentials is set.",
-        "examples": [
-          "act_1234567890"
-        ],
-        "items": {
-          "type": "string"
-        },
-        "order": 1,
-        "title": "Ad Account IDs",
-        "type": "array"
-      },
-      "business_ids": {
-        "description": "Businesses whose extended credits the business_extended_credits stream reads with the access token.",
-        "items": {
-          "type": "string"
-        },
-        "order": 2,
-        "title": "Business IDs",
-        "type": "array"
-      },
       "credentials": {
-        "description": "Access tokens, each with the ad accounts and businesses it reads, in place of access_token, account_ids and business_ids. A credential whose read fails is skipped; the others are read and the sync then fails naming it.",
+        "default": [
+          {}
+        ],
+        "description": "Access tokens, each with the ad accounts and businesses it reads. A credential whose read fails is skipped; the others are read and the sync then fails naming it.",
         "items": {
           "properties": {
             "access_token": {
@@ -74,20 +49,20 @@
           "title": "Credential",
           "type": "object"
         },
-        "order": 3,
+        "order": 0,
         "title": "Credentials",
         "type": "array"
       },
       "end_date": {
         "description": "Last day, YYYY-MM-DD, whose insights are read; empty reads up to today.",
         "format": "date",
-        "order": 5,
+        "order": 2,
         "title": "End Date",
         "type": "string"
       },
       "graph_api_base_url": {
         "description": "Replaces https://graph.facebook.com, for example to send requests through a proxy; the API version path is appended.",
-        "order": 7,
+        "order": 4,
         "title": "Graph API Base URL",
         "type": "string"
       },
@@ -109,14 +84,14 @@
           ],
           "type": "object"
         },
-        "order": 8,
+        "order": 5,
         "title": "Extra Request Headers",
         "type": "array"
       },
       "lookback_days": {
         "default": 28,
         "description": "Days before the saved date_start an incremental insights read starts again, since Meta still changes insights for about 28 days.",
-        "order": 6,
+        "order": 3,
         "title": "Lookback Days",
         "type": "integer"
       },
@@ -126,12 +101,13 @@
           "2026-01-01"
         ],
         "format": "date",
-        "order": 4,
+        "order": 1,
         "title": "Start Date",
         "type": "string"
       }
     },
     "required": [
+      "credentials",
       "start_date"
     ],
     "title": "Facebook Marketing Source Spec",

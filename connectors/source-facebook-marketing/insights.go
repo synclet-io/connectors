@@ -30,8 +30,8 @@ type insightsState struct {
 	Accounts map[string]accountState `json:"accounts"`
 }
 
-// accountState is the saved progress of one ad account. DateStart is the
-// latest date_start emitted. EndDate, set by hand together with an earlier
+// accountState is the saved progress of one ad account. DateStart is the last
+// day of the latest range read, whether or not it had rows. EndDate, set by hand together with an earlier
 // DateStart, ends the next read there to re-sync a past range; it is not
 // saved again.
 type accountState struct {
@@ -102,23 +102,33 @@ func (s Source) readInsights(ctx context.Context, c *apiClient, cfg Config, acco
 		if err != nil {
 			return synclet.ConfigError(fmt.Errorf("%s: account act_%s: %w", d.name, acct, err))
 		}
-		latest := saved.DateStart
+		read := saved.DateStart
 		if !since.After(until) {
 			first, last := since.Format(dateLayout), until.Format(dateLayout)
+			started := s.clock()
+			rows := 0
 			err = s.readReport(ctx, c, d, acct, first, last, func(obj map[string]any) error {
 				day, _ := obj["date_start"].(string)
 				if day < first || day > last {
 					return nil
 				}
-				latest = max(latest, day)
+				rows++
 				return emitted(em.Record(desc, record(d.fields, obj)))
 			})
 			if err != nil {
 				return err
 			}
+			// The whole range is read, with or without rows: the next read
+			// starts lookback days before its last day rather than before the
+			// last day with rows, which an idle account would never move.
+			read = max(read, last)
+			took := s.clock().Sub(started).Round(time.Second)
+			if err := em.Log(synclet.LogLevelInfo, fmt.Sprintf("%s: account act_%s %s..%s: %d rows in %s", d.name, acct, first, last, rows, took)); err != nil {
+				return emitted(err)
+			}
 		}
 		if st != nil {
-			st.Accounts[acct] = accountState{DateStart: latest}
+			st.Accounts[acct] = accountState{DateStart: read}
 			if err := em.StreamState(desc, *st); err != nil {
 				return emitted(err)
 			}
@@ -138,7 +148,10 @@ func (s Source) readReport(ctx context.Context, c *apiClient, d streamDef, acct,
 			return fmt.Errorf("%s: account act_%s %s..%s: %w", d.name, acct, since, until, err)
 		}
 		if st == statusCompleted {
-			return c.list(ctx, id+"/insights", nil, fn)
+			if err := c.list(ctx, id+"/insights", nil, fn); err != nil {
+				return fmt.Errorf("%s: account act_%s %s..%s: %w", d.name, acct, since, until, err)
+			}
+			return nil
 		}
 		status = st
 	}

@@ -1,0 +1,9 @@
+{
+  "error": {
+    "message": "The adreport job is not completed yet",
+    "type": "OAuthException",
+    "code": 2637,
+    "error_subcode": 1815107,
+    "fbtrace_id": "TRACE0006"
+  }
+}

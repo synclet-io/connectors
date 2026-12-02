@@ -21,7 +21,7 @@ var (
 	statusJobSkip   = fixture{file: "async/skipped"}
 )
 
-func onlyAccountA(c *Config) { c.AccountIDs = []string{testAccountA} }
+func onlyAccountA(c *Config) { c.Credentials[0].AccountIDs = []string{testAccountA} }
 
 func requestsOf(h *hits, method, path string) []apiRequest {
 	var out []apiRequest
@@ -111,6 +111,32 @@ func TestReadInsights(t *testing.T) {
 		assert.Contains(t, out.Err.Error(), `"Job Failed" 4 times`)
 		assert.Len(t, requestsOf(h, http.MethodPost, insightsA), 1+jobRetries)
 		assert.Empty(t, records(t, out, streamAdInsights))
+	})
+
+	notReady := fixture{status: http.StatusBadRequest, file: "errors/report_not_ready"}
+	pages := "GET " + runA + "/insights"
+
+	t.Run("rows not ready yet are requested again", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{pages: {
+			notReady, {file: "report_runs/" + runA + "/insights"}, {file: "report_runs/" + runA + "/insights_p2"},
+		}})
+		src, w := testSource(srv)
+		out := runRead(t, src, testConfig(t, onlyAccountA), configured(t, src, synclet.SyncModeFullRefresh, streamAdInsights), nil)
+		require.NoError(t, out.Err)
+		assert.Len(t, requestsOf(h, http.MethodPost, insightsA), 1, "the job is not created again")
+		assert.Len(t, requestsOf(h, http.MethodGet, runA+"/insights"), 3)
+		assert.Equal(t, []time.Duration{time.Second}, w.list())
+		assert.Len(t, records(t, out, streamAdInsights), 8)
+	})
+
+	t.Run("rows that stay not ready fail the stream naming account and range", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{pages: {notReady}})
+		src, _ := testSource(srv)
+		out := runRead(t, src, testConfig(t, onlyAccountA), configured(t, src, synclet.SyncModeFullRefresh, streamAdInsights), nil)
+		require.Error(t, out.Err)
+		assert.Contains(t, out.Err.Error(),
+			"ad_insights: account act_1111111111 2026-10-14..2026-10-18: GET "+runA+"/insights: HTTP 400 code 2637/1815107: The adreport job is not completed yet")
+		assert.Len(t, requestsOf(h, http.MethodGet, runA+"/insights"), 1+retries)
 	})
 
 	t.Run("breakdown stream", func(t *testing.T) {
@@ -206,9 +232,45 @@ func TestInsightsLookback(t *testing.T) {
 
 		states := out.States()
 		require.Len(t, states, 2, "one state per account")
-		assert.JSONEq(t, `{"accounts":{"1111111111":{"date_start":"2026-10-17"}}}`, string(states[0].Stream.StreamState))
-		assert.JSONEq(t, `{"accounts":{"1111111111":{"date_start":"2026-10-17"},"2222222222":{"date_start":"2026-10-16"}}}`,
+		assert.JSONEq(t, `{"accounts":{"1111111111":{"date_start":"2026-10-18"}}}`, string(states[0].Stream.StreamState),
+			"the saved date_start is the last day of the range read")
+		assert.JSONEq(t, `{"accounts":{"1111111111":{"date_start":"2026-10-18"},"2222222222":{"date_start":"2026-10-18"}}}`,
 			string(states[1].Stream.StreamState))
+	})
+
+	t.Run("an account without rows moves on and logs each report", func(t *testing.T) {
+		srv, _ := fixtureServer(t, map[string][]fixture{"GET run-" + testAccountB + "-ad/insights": {{file: "report_runs/no_rows"}}})
+		src, _ := testSource(srv)
+		cfg := testConfig(t, func(c *Config) { c.LookbackDays = lookback(1) })
+		cat := configured(t, src, synclet.SyncModeIncremental, streamAdInsights)
+		out := runRead(t, src, cfg, cat, nil)
+		require.NoError(t, out.Err)
+		states := out.States()
+		require.Len(t, states, 2)
+		assert.JSONEq(t, `{"accounts":{"1111111111":{"date_start":"2026-10-18"},"2222222222":{"date_start":"2026-10-18"}}}`,
+			string(states[1].Stream.StreamState), "an idle account is saved as read up to the end of its range")
+
+		var logged []string
+		for _, l := range out.Logs() {
+			if l.Level == synclet.LogLevelInfo {
+				logged = append(logged, l.Message)
+			}
+		}
+		assert.Equal(t, []string{
+			"ad_insights: account act_1111111111 2026-10-14..2026-10-18: 8 rows in 0s",
+			"ad_insights: account act_2222222222 2026-10-14..2026-10-18: 0 rows in 0s",
+		}, logged)
+
+		next, err := json.Marshal([]any{states[1]})
+		require.NoError(t, err)
+		srv, h := fixtureServer(t, nil)
+		src, _ = testSource(srv)
+		out = runRead(t, src, cfg, cat, next)
+		require.NoError(t, out.Err)
+		posts := requestsOf(h, http.MethodPost, "act_"+testAccountB+"/insights")
+		require.Len(t, posts, 1)
+		assert.JSONEq(t, `{"since":"2026-10-17","until":"2026-10-18"}`, posts[0].form.Get("time_range"),
+			"the next read starts lookback days before the end of the last range, not at start_date")
 	})
 
 	t.Run("saved end_date is used once", func(t *testing.T) {

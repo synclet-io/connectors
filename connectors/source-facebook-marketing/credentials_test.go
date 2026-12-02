@@ -16,7 +16,6 @@ import (
 func credentialsConfig(t *testing.T, edit func(*Config)) json.RawMessage {
 	t.Helper()
 	return testConfig(t, func(c *Config) {
-		c.AccessToken, c.AccountIDs, c.BusinessIDs = "", nil, nil
 		c.Credentials = []Credential{
 			{Name: "first", AccessToken: testToken, AccountIDs: []string{"act_" + testAccountA}},
 			{AccessToken: testToken2, AccountIDs: []string{testAccountB}, BusinessIDs: []string{testBusiness}},
@@ -62,7 +61,7 @@ func TestReadCredentials(t *testing.T) {
 		require.NoError(t, out.Err)
 		states := out.States()
 		require.Len(t, states, 2, "one state per account")
-		assert.JSONEq(t, `{"accounts":{"1111111111":{"date_start":"2026-10-17"},"2222222222":{"date_start":"2026-10-16"}}}`,
+		assert.JSONEq(t, `{"accounts":{"1111111111":{"date_start":"2026-10-18"},"2222222222":{"date_start":"2026-10-18"}}}`,
 			string(states[1].Stream.StreamState))
 		assert.Equal(t, map[string][]string{testAccountA: {testToken}, testAccountB: {testToken2}}, tokensByOwner(h))
 	})
@@ -100,7 +99,7 @@ func TestReadCredentials(t *testing.T) {
 
 		states := out.States()
 		require.Len(t, states, 1)
-		assert.JSONEq(t, `{"accounts":{"1111111111":{"date_start":"2026-10-10"},"2222222222":{"date_start":"2026-10-16"}}}`,
+		assert.JSONEq(t, `{"accounts":{"1111111111":{"date_start":"2026-10-10"},"2222222222":{"date_start":"2026-10-18"}}}`,
 			string(states[0].Stream.StreamState), "the skipped account keeps its saved state")
 	})
 
