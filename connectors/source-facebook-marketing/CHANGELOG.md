@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.1](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.0...source-facebook-marketing-v0.2.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **source-facebook-marketing:** configure access tokens only through credentials ([8d2a9b5](https://github.com/synclet-io/connectors/commit/8d2a9b53334d82c9872bd317fe685408dfe3f3dd))
+* **source-facebook-marketing:** retry report rows not ready yet (2637), name stream, account and range when reading them fails ([8448266](https://github.com/synclet-io/connectors/commit/844826658b0889dc9b95d6ced5c5c1819b0699e5))
+* **source-facebook-marketing:** save the end of the insights range read, log each report ([602dd07](https://github.com/synclet-io/connectors/commit/602dd072ebbe70adc6dfaeba028686b5d8817a93))
+
 ## [0.2.0](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.1.1...source-facebook-marketing-v0.2.0) (2026-12-01)
 
 
