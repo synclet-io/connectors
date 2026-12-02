@@ -130,7 +130,12 @@ The insights streams use the source-defined cursor `date_start` and keep one ent
 
 A read of an account requests from its saved `date_start` minus `lookback_days`, never before
 `start_date` (or from `start_date` without a saved entry), up to `end_date` or today, and saves the
-state of every account after each account. The saved `date_start` is the latest one emitted.
+state of every account after each account. The saved `date_start` is the last day of the range read,
+whether or not Meta returned rows for it, so an account without spend moves on with the others
+instead of being read again from its last day with rows.
+
+Each report logs a line with the stream, account, range, rows and time it took, such as
+`ad_insights: account act_1234567890 2026-10-14..2026-10-18: 1240 rows in 18s`.
 
 To re-sync a past range, set an account's `date_start` (plus the lookback) and `end_date` in the state
 by hand: the next read stops at that `end_date`, and the state it saves no longer has one.
