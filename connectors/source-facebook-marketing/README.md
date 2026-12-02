@@ -18,29 +18,21 @@ every few months and retires each about two years later; bump the constant and r
 
 | Key | Required | Meaning |
 |---|---|---|
-| `access_token` | yes, unless `credentials` | Long-lived user or system-user token with `ads_read`. Sent only as `Authorization: Bearer <token>`, never in a URL |
-| `account_ids` | yes, unless `credentials` | Ad accounts the token reads, with or without the `act_` prefix |
-| `business_ids` | no | Businesses whose extended credits `business_extended_credits` reads with the token |
-| `credentials` | no | Several tokens, each with its own accounts and businesses, in place of the three keys above; see [Several access tokens](#several-access-tokens) |
+| `credentials` | yes | Access tokens, each with the ad accounts and businesses it reads; see below |
 | `start_date` | yes | First day of the insights streams, `YYYY-MM-DD` |
 | `end_date` | no | Last day of the insights streams; empty reads up to today |
 | `lookback_days` | no | Days before the saved `date_start` an incremental read starts again (default 28) |
 | `graph_api_base_url` | no | Replaces `https://graph.facebook.com`, for example a proxy; `/v26.0/` is appended |
 | `graph_api_headers` | no | Extra headers for every request, `[{"name": "...", "value": "..."}]` |
 
-```json
-{"access_token": "<token>", "account_ids": ["act_1234567890"], "start_date": "2026-01-01"}
-```
+Each credential has:
 
-`check` requests `me` (an invalid or expired token fails as such), `me/permissions` (fails with
-`missing ads_read permission` unless `ads_read` is granted) and every ad account (fails with
-`ad account act_<id> not accessible` for an unknown account or one the token cannot read). With
-`credentials` it checks each credential and names every one that fails.
-
-### Several access tokens
-
-`credentials` reads ad accounts that no single token can reach, such as those of several business
-managers, in one source:
+| Key | Required | Meaning |
+|---|---|---|
+| `name` | no | Names the credential in errors, which otherwise say `credentials[<index>]`; unique within the source |
+| `access_token` | yes | Long-lived user or system-user token with `ads_read`. Sent only as `Authorization: Bearer <token>`, never in a URL |
+| `account_ids` | yes | Ad accounts the token reads, with or without the `act_` prefix |
+| `business_ids` | no | Businesses whose extended credits `business_extended_credits` reads with the token |
 
 ```json
 {
@@ -52,19 +44,29 @@ managers, in one source:
 }
 ```
 
-Each credential needs `access_token` and `account_ids`; `name` is optional and names the credential
-in errors, which otherwise say `credentials[<index>]`. An ad account or business belongs to one
-credential only. A configuration sets either `credentials` or `access_token`, `account_ids` and
-`business_ids`. `graph_api_base_url`, `graph_api_headers` and the dates apply to every credential.
-Records carry `account_id` as before, and the insights state keeps one entry per account whatever
-credential reads it, so moving an account to another credential keeps its state.
+Several credentials read ad accounts that no single token can reach, such as those of several
+business managers, in one source. The spec gives `credentials` one empty credential as its default,
+so the form of a new source opens with it. Versions before 0.2.1 also took `access_token`,
+`account_ids` and `business_ids` at the top level; they are no longer read, and a configuration that
+still sets only them fails with `credentials needs at least one credential` until they move into a
+credential.
+
+An ad account or business belongs to one credential only. `graph_api_base_url`,
+`graph_api_headers` and the dates apply to every credential. Records carry `account_id`, and the
+insights state keeps one entry per account whatever credential reads it, so moving an account to
+another credential keeps its state.
+
+`check` requests, for each credential, `me` (an invalid or expired token fails as such),
+`me/permissions` (fails with `missing ads_read permission` unless `ads_read` is granted) and every
+ad account (fails with `ad account act_<id> not accessible` for an unknown account or one the token
+cannot read). It names every credential that fails.
 
 A credential whose read fails, say with an expired token or after the throttling retries, is skipped
 for the rest of the sync: a log line names it, and the other credentials are read and save their
 state. The sync then fails with an error that names each skipped credential, such as
 `1 of 2 credentials failed, the others were read: credentials "bm-1": ad_accounts: invalid or expired access token (...)`.
-The failure is a config error when one of the skipped credentials failed with one, so the platform
-does not retry a sync a retry cannot fix; otherwise it is a system error.
+The failure is reported as a config error when one of the skipped credentials failed with one, and
+as a system error otherwise.
 
 `meta.json` lists only `graph.facebook.com` in `allowed_hosts`: the field takes literal host names
 and has no way to name a host taken from the configuration, so a proxy in `graph_api_base_url` is not

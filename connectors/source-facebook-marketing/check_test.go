@@ -53,7 +53,7 @@ func TestCheck(t *testing.T) {
 			src, _ := testSource(srv)
 			status := runCheck(t, src, testConfig(t, func(c *Config) {
 				if tt.token != "" {
-					c.AccessToken = tt.token
+					c.Credentials[0].AccessToken = tt.token
 				}
 			}))
 			if tt.message == "" {

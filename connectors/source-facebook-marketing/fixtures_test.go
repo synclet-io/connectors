@@ -193,14 +193,17 @@ func testSource(srv *httptest.Server) (Source, *waits) {
 	}, w
 }
 
-// testConfig reads both synthetic accounts and the synthetic business.
+// testConfig reads both synthetic accounts and the synthetic business with
+// one credential.
 func testConfig(t *testing.T, edit func(*Config)) json.RawMessage {
 	t.Helper()
 	cfg := Config{
-		AccessToken: testToken,
-		AccountIDs:  []string{"act_" + testAccountA, testAccountB},
-		BusinessIDs: []string{testBusiness},
-		StartDate:   "2026-10-14",
+		Credentials: []Credential{{
+			AccessToken: testToken,
+			AccountIDs:  []string{"act_" + testAccountA, testAccountB},
+			BusinessIDs: []string{testBusiness},
+		}},
+		StartDate: "2026-10-14",
 	}
 	if edit != nil {
 		edit(&cfg)

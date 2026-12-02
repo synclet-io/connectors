@@ -11,7 +11,7 @@ func TestConformance(t *testing.T) {
 	srv, _ := fixtureServer(t, nil)
 	src, _ := testSource(srv)
 	cfg := testConfig(t, nil)
-	broken := testConfig(t, func(c *Config) { c.AccessToken = "expired-token" })
+	broken := testConfig(t, func(c *Config) { c.Credentials[0].AccessToken = "expired-token" })
 	var all []string
 	for _, d := range streamDefs {
 		all = append(all, d.name)

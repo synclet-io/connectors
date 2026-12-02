@@ -19,7 +19,7 @@ func (s Source) Read(ctx context.Context, cfg Config, catalog *synclet.Configure
 	if err := cfg.validate(); err != nil {
 		return synclet.ConfigError(err)
 	}
-	creds := cfg.credentials()
+	creds := cfg.Credentials
 	clients := make([]*apiClient, len(creds))
 	for i, cr := range creds {
 		clients[i] = s.apiClient(cfg, cr.AccessToken)

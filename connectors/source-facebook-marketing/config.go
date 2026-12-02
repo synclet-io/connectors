@@ -45,14 +45,9 @@ func (c Credential) accounts() []string {
 	return ids
 }
 
-// Config is the connector configuration. AccessToken, AccountIDs and
-// BusinessIDs are one credential; Credentials lists several, each with its
-// own token. A configuration sets one form or the other.
+// Config is the connector configuration.
 type Config struct {
-	AccessToken     string       `json:"access_token,omitempty"`
-	AccountIDs      []string     `json:"account_ids,omitempty"`
-	BusinessIDs     []string     `json:"business_ids,omitempty"`
-	Credentials     []Credential `json:"credentials,omitempty"`
+	Credentials     []Credential `json:"credentials"`
 	StartDate       string       `json:"start_date"`
 	EndDate         string       `json:"end_date"`
 	LookbackDays    *int         `json:"lookback_days"`
@@ -60,30 +55,17 @@ type Config struct {
 	GraphAPIHeaders []Header     `json:"graph_api_headers"`
 }
 
-// credentials returns the credentials to read: Credentials, or the one made
-// of AccessToken, AccountIDs and BusinessIDs.
-func (c Config) credentials() []Credential {
-	if len(c.Credentials) > 0 {
-		return c.Credentials
-	}
-	return []Credential{{AccessToken: c.AccessToken, AccountIDs: c.AccountIDs, BusinessIDs: c.BusinessIDs}}
-}
-
 func (c Config) validate() error {
 	var errs []error
-	if len(c.Credentials) > 0 && (c.AccessToken != "" || len(c.AccountIDs) > 0 || len(c.BusinessIDs) > 0) {
-		errs = append(errs, errors.New("set credentials or access_token with account_ids and business_ids, not both"))
+	if len(c.Credentials) == 0 {
+		errs = append(errs, errors.New("credentials needs at least one credential"))
 	}
 	names := map[string]bool{}
 	accountOwner := map[string]string{}
 	businessOwner := map[string]string{}
-	for i, cr := range c.credentials() {
-		// Errors of the top-level credential name no credential.
-		prefix, label := "", ""
-		if len(c.Credentials) > 0 {
-			label = cr.label(i)
-			prefix = label + ": "
-		}
+	for i, cr := range c.Credentials {
+		label := cr.label(i)
+		prefix := label + ": "
 		if cr.Name != "" {
 			if names[cr.Name] {
 				errs = append(errs, fmt.Errorf("%sname %q is used by another credential", prefix, cr.Name))

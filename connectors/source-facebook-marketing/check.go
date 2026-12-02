@@ -21,15 +21,12 @@ func (s Source) Check(ctx context.Context, cfg Config) error {
 		return synclet.ConfigError(err)
 	}
 	var errs []error
-	for i, cr := range cfg.credentials() {
+	for i, cr := range cfg.Credentials {
 		err := checkCredential(ctx, s.apiClient(cfg, cr.AccessToken), cr)
 		if err == nil {
 			continue
 		}
-		if len(cfg.Credentials) > 0 {
-			err = fmt.Errorf("%s: %w", cr.label(i), err)
-		}
-		errs = append(errs, err)
+		errs = append(errs, fmt.Errorf("%s: %w", cr.label(i), err))
 		if ctx.Err() != nil {
 			break
 		}

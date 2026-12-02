@@ -16,7 +16,6 @@ import (
 func credentialsConfig(t *testing.T, edit func(*Config)) json.RawMessage {
 	t.Helper()
 	return testConfig(t, func(c *Config) {
-		c.AccessToken, c.AccountIDs, c.BusinessIDs = "", nil, nil
 		c.Credentials = []Credential{
 			{Name: "first", AccessToken: testToken, AccountIDs: []string{"act_" + testAccountA}},
 			{AccessToken: testToken2, AccountIDs: []string{testAccountB}, BusinessIDs: []string{testBusiness}},

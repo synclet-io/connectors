@@ -21,7 +21,7 @@ var (
 	statusJobSkip   = fixture{file: "async/skipped"}
 )
 
-func onlyAccountA(c *Config) { c.AccountIDs = []string{testAccountA} }
+func onlyAccountA(c *Config) { c.Credentials[0].AccountIDs = []string{testAccountA} }
 
 func requestsOf(h *hits, method, path string) []apiRequest {
 	var out []apiRequest
