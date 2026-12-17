@@ -75,8 +75,10 @@ func (h *hits) of(path string) []apiRequest {
 //   - advertiser/info/ answers the advertisers of testdata/advertiser/info.json
 //     whose ids are in advertiser_ids;
 //   - report/integrated/get/ answers the rows of
-//     testdata/report/<advertiser_id>_<data_level>.json whose stat_time_day is
-//     between start_date and end_date, paged by page and page_size;
+//     testdata/report/<advertiser_id>_<data_level>.json, or
+//     <advertiser_id>_<data_level>_<third dimension>.json for a request with
+//     three dimensions, whose stat_time_day is between start_date and
+//     end_date, paged by page and page_size;
 //   - any other path answers testdata/<path>/<advertiser_id>_p<page>.json.
 //
 // overrides[path] replaces the responses of path with its fixtures in order,
@@ -182,8 +184,16 @@ func defaultResponse(t *testing.T, p string, q url.Values) []byte {
 }
 
 func reportResponse(t *testing.T, q url.Values) []byte {
+	file := "report/" + q.Get("advertiser_id") + "_" + q.Get("data_level")
+	var dims []string
+	if err := json.Unmarshal([]byte(q.Get("dimensions")), &dims); err != nil {
+		t.Errorf("dimensions %q is not a JSON list: %v", q.Get("dimensions"), err)
+	}
+	if len(dims) == 3 {
+		file += "_" + dims[2]
+	}
 	var rows []map[string]any
-	if err := json.Unmarshal(readFixture(t, "report/"+q.Get("advertiser_id")+"_"+q.Get("data_level")), &rows); err != nil {
+	if err := json.Unmarshal(readFixture(t, file), &rows); err != nil {
 		t.Errorf("report fixture: %v", err)
 	}
 	start, end := q.Get("start_date"), q.Get("end_date")

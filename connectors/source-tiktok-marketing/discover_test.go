@@ -23,6 +23,7 @@ type catalogStream struct {
 type catalogProp struct {
 	Type   any    `json:"type"`
 	Format string `json:"format,omitempty"`
+	Items  any    `json:"items,omitempty"`
 }
 
 func toCatalogStream(t *testing.T, s synclet.Stream) catalogStream {
@@ -48,12 +49,12 @@ func TestDiscover(t *testing.T) {
 		Streams []catalogStream `json:"streams"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &expected))
-	require.Len(t, expected.Streams, 8)
+	require.Len(t, expected.Streams, 9)
 
 	srv, h := fixtureServer(t, nil)
 	src, _ := testSource(srv)
 	streams := discoverStreams(t, src)
-	assert.Len(t, streams, 8)
+	assert.Len(t, streams, 9)
 	for _, want := range expected.Streams {
 		got, ok := streams[want.Name]
 		if !assert.True(t, ok, "stream %s is missing", want.Name) {

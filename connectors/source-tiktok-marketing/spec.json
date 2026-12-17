@@ -1,11 +1,11 @@
 {
   "changelogUrl": "",
   "connectionSpecification": {
-    "description": "Reads TikTok advertisers, campaigns, ad groups, ads and daily BASIC reports from the TikTok Business API.",
+    "description": "Reads TikTok advertisers, campaigns, ad groups, ads and daily BASIC reports, also by country, from the TikTok Business API.",
     "properties": {
       "access_token": {
         "airbyte_secret": true,
-        "description": "Long-lived access token of a TikTok Business API app, or a sandbox token. It is sent in the Access-Token header.",
+        "description": "Long-lived access token of a TikTok Business API app. It is sent in the Access-Token header.",
         "order": 0,
         "title": "Access Token",
         "type": "string"
@@ -24,22 +24,18 @@
         "type": "array"
       },
       "end_date": {
-        "description": "Last day, YYYY-MM-DD, whose reports are read; empty reads up to today (UTC).",
+        "description": "Last day, YYYY-MM-DD, whose reports are read; empty reads up to tomorrow (UTC), the current day of every advertiser time zone.",
         "format": "date",
         "order": 3,
         "title": "End Date",
         "type": "string"
       },
-      "environment": {
-        "default": "production",
-        "description": "production (business-api.tiktok.com) or sandbox (sandbox-ads.tiktok.com).",
-        "examples": [
-          "production",
-          "sandbox"
-        ],
+      "include_deleted": {
+        "default": true,
+        "description": "Read deleted campaigns, ad groups and ads and their report rows.",
         "order": 5,
-        "title": "Environment",
-        "type": "string"
+        "title": "Include Deleted",
+        "type": "boolean"
       },
       "lookback_days": {
         "default": 3,

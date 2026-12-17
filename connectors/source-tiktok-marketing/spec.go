@@ -6,6 +6,9 @@ import (
 	synclet "github.com/synclet-io/synclet-go-sdk"
 )
 
+// booleanType is the JSON schema boolean type, which the SDK has no constant for.
+const booleanType synclet.PropType = "boolean"
+
 func order(n int) *int { return &n }
 
 func typed(t ...synclet.PropType) synclet.PropertyType {
@@ -25,13 +28,13 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 		},
 		ConnectionSpecification: synclet.ConnectionSpecification{
 			Title:       "TikTok Marketing Source Spec",
-			Description: "Reads TikTok advertisers, campaigns, ad groups, ads and daily BASIC reports from the TikTok Business API.",
+			Description: "Reads TikTok advertisers, campaigns, ad groups, ads and daily BASIC reports, also by country, from the TikTok Business API.",
 			Type:        "object",
 			Required:    []synclet.PropertyName{"access_token", "advertiser_ids", "start_date"},
 			Properties: synclet.Properties{Properties: map[synclet.PropertyName]synclet.PropertySpec{
 				"access_token": {
 					Title:        "Access Token",
-					Description:  "Long-lived access token of a TikTok Business API app, or a sandbox token. It is sent in the Access-Token header.",
+					Description:  "Long-lived access token of a TikTok Business API app. It is sent in the Access-Token header.",
 					PropertyType: typed(synclet.String), IsSecret: true, Order: order(0),
 				},
 				"advertiser_ids": {
@@ -47,7 +50,7 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 				},
 				"end_date": {
 					Title:        "End Date",
-					Description:  "Last day, YYYY-MM-DD, whose reports are read; empty reads up to today (UTC).",
+					Description:  "Last day, YYYY-MM-DD, whose reports are read; empty reads up to tomorrow (UTC), the current day of every advertiser time zone.",
 					PropertyType: typed(synclet.String), Format: synclet.Date, Order: order(3),
 				},
 				"lookback_days": {
@@ -55,10 +58,10 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 					Description:  "Days, 0 to 30, before the saved stat_time_day an incremental report read starts again, since TikTok still updates recent days.",
 					PropertyType: typed(synclet.Integer), Default: defaultLookbackDays, Order: order(4),
 				},
-				"environment": {
-					Title:        "Environment",
-					Description:  "production (business-api.tiktok.com) or sandbox (sandbox-ads.tiktok.com).",
-					PropertyType: typed(synclet.String), Default: envProduction, Examples: []string{envProduction, envSandbox}, Order: order(5),
+				"include_deleted": {
+					Title:        "Include Deleted",
+					Description:  "Read deleted campaigns, ad groups and ads and their report rows.",
+					PropertyType: typed(booleanType), Default: true, Order: order(5),
 				},
 			}},
 		},

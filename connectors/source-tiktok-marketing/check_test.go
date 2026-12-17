@@ -96,3 +96,12 @@ func TestCheckBatchRefusalIsConfigError(t *testing.T) {
 	require.EqualError(t, err, "advertiser/info/ refused advertisers 1000000001, 1000000002 together with code 40001: No permission to operate advertiser 1000000003.")
 	assert.Equal(t, "*synclet.configError", fmt.Sprintf("%T", err), "the SDK reports it with failure_type config_error")
 }
+
+func TestCheckConfigWithEnvironment(t *testing.T) {
+	srv, _ := fixtureServer(t, nil)
+	src, _ := testSource(srv)
+	cfg := json.RawMessage(`{"access_token":"` + testToken + `","advertiser_ids":["` + testAdvertiserA + `"],` +
+		`"start_date":"` + testStartDate + `","environment":"production"}`)
+	status := runCheck(t, src, cfg)
+	assert.Equal(t, synclet.ConnectionStatusSucceeded, status.Status, "a configuration of 0.1 with environment still passes: %s", status.Message)
+}

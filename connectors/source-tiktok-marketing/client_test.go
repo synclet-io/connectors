@@ -37,11 +37,26 @@ func TestAPIErrors(t *testing.T) {
 		waits []time.Duration
 		err   string
 	}
+	minutes := func(n int) []time.Duration {
+		ds := make([]time.Duration, n)
+		for i := range ds {
+			ds[i] = time.Minute
+		}
+		return ds
+	}
 	tests := []tc{
-		{name: "40100 then success waits once", seq: []fixture{code(40100), ok}, calls: 2, waits: ms(1)},
-		{name: "the delay doubles", seq: []fixture{code(40100), code(40100), ok}, calls: 3, waits: ms(1, 2)},
+		{name: "40100 then success waits a minute", seq: []fixture{code(40100), ok}, calls: 2, waits: minutes(1)},
+		{name: "the transient delay doubles", seq: []fixture{code(51004), code(51004), ok}, calls: 3, waits: ms(1, 2)},
 		{name: "HTTP 503 is retried", seq: []fixture{{status: http.StatusServiceUnavailable, file: "errors/http_503"}, ok}, calls: 2, waits: ms(1)},
-		{name: "HTTP 429 is retried", seq: []fixture{{status: http.StatusTooManyRequests, file: "errors/http_503"}, ok}, calls: 2, waits: ms(1)},
+		{name: "HTTP 429 waits a minute", seq: []fixture{{status: http.StatusTooManyRequests, file: "errors/http_503"}, ok}, calls: 2, waits: minutes(1)},
+		{
+			name: "throttling and transient errors are counted apart", seq: []fixture{code(40100), code(51004), code(40133), code(51004), ok},
+			calls: 5, waits: []time.Duration{time.Minute, time.Millisecond, time.Minute, 2 * time.Millisecond},
+		},
+		{
+			name: "throttling ends after 9 repeats with the last code", seq: repeat(code(40100), 1+throttleRetries), calls: 1 + throttleRetries,
+			waits: minutes(throttleRetries), err: "tiktok campaign/get/: code 40100: Too many requests: the QPS limit of the app is exceeded.",
+		},
 		{
 			name: "other codes fail at once with code and message", seq: []fixture{code(40002)}, calls: 1,
 			err: "tiktok campaign/get/: code 40002: Invalid parameter: data_level is not supported.",
@@ -51,8 +66,11 @@ func TestAPIErrors(t *testing.T) {
 			err: "tiktok campaign/get/: code 51004: Request timed out, please try again later.",
 		},
 	}
-	for _, c := range []int{40016, 40100, 40133, 50000, 51002, 51004, 51041, 60001} {
-		tests = append(tests, tc{name: fmt.Sprintf("code %d is retried", c), seq: []fixture{code(c), ok}, calls: 2, waits: ms(1)})
+	for _, c := range []int{40016, 40100, 40133} {
+		tests = append(tests, tc{name: fmt.Sprintf("throttling code %d is retried", c), seq: []fixture{code(c), ok}, calls: 2, waits: minutes(1)})
+	}
+	for _, c := range []int{50000, 51002, 51004, 51041, 60001} {
+		tests = append(tests, tc{name: fmt.Sprintf("transient code %d is retried", c), seq: []fixture{code(c), ok}, calls: 2, waits: ms(1)})
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -119,7 +137,6 @@ func TestRequestHeaders(t *testing.T) {
 	assert.Equal(t, `["name"]`, gotURL.Query().Get("fields"), "list parameters are JSON-encoded")
 }
 
-func TestEnvironmentBaseURL(t *testing.T) {
+func TestBaseURL(t *testing.T) {
 	assert.Equal(t, "https://business-api.tiktok.com/open_api/v1.3/", Source{}.apiClient(Config{}).root)
-	assert.Equal(t, "https://sandbox-ads.tiktok.com/open_api/v1.3/", Source{}.apiClient(Config{Environment: envSandbox}).root)
 }

@@ -18,9 +18,14 @@ import (
 const (
 	defaultRetryDelay = time.Second
 	maxRetryDelay     = time.Minute
-	// retries is how many times a request is repeated after throttling, a
-	// transient error code, HTTP 429, a 5xx response or a transport error.
+	// retries is how many times a request is repeated after a transient error
+	// code, a 5xx response or a transport error, after a doubling delay.
 	retries = 5
+	// throttleDelay and throttleRetries are the pause and the number of
+	// repeats after throttling: the API asks to stop calling an endpoint for
+	// 5 minutes once its per-minute limit is reached.
+	throttleDelay   = time.Minute
+	throttleRetries = 9
 	// pageSize is the page size of every paged request, the documented
 	// maximum of the get and report endpoints.
 	pageSize = 1000
@@ -57,7 +62,7 @@ type apiClient struct {
 func (s Source) apiClient(cfg Config) *apiClient {
 	root := s.baseURL
 	if root == "" {
-		root = baseURLs[cfg.environment()]
+		root = baseURL
 	}
 	c := &apiClient{
 		http:       s.client,
@@ -94,8 +99,12 @@ func (e *apiError) Error() string {
 	return fmt.Sprintf("tiktok %s: HTTP %d: %s", e.path, e.status, e.message)
 }
 
-// retryable marks a failure that may pass when the request is repeated.
-type retryable struct{ err error }
+// retryable marks a failure that may pass when the request is repeated;
+// throttled marks rate limiting, which is repeated after throttleDelay.
+type retryable struct {
+	err       error
+	throttled bool
+}
 
 func (e retryable) Error() string { return e.err.Error() }
 func (e retryable) Unwrap() error { return e.err }
@@ -108,12 +117,14 @@ type envelope struct {
 	Data      json.RawMessage `json:"data"`
 }
 
-// get decodes the data of the response of path into out. Throttling and
-// transient codes, HTTP 429, 5xx responses and transport errors are retried
-// after a doubling delay; any other error is returned at once.
+// get decodes the data of the response of path into out. Throttling codes
+// and HTTP 429 are retried up to throttleRetries times after throttleDelay;
+// transient codes, 5xx responses and transport errors up to retries times
+// after a doubling delay. Any other error is returned at once.
 func (c *apiClient) get(ctx context.Context, path string, query url.Values, out any) error {
 	delay := c.retryDelay
-	for attempt := 0; ; attempt++ {
+	throttled, transient := 0, 0
+	for {
 		err := c.do(ctx, path, query, out)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -122,13 +133,23 @@ func (c *apiClient) get(ctx context.Context, path string, query url.Values, out 
 		if err == nil || !errors.As(err, &r) {
 			return err
 		}
-		if attempt == retries {
-			return r.err
+		wait := delay
+		if r.throttled {
+			if throttled == throttleRetries {
+				return r.err
+			}
+			throttled++
+			wait = throttleDelay
+		} else {
+			if transient == retries {
+				return r.err
+			}
+			transient++
+			delay = min(delay*2, maxRetryDelay)
 		}
-		if err := c.wait(ctx, delay); err != nil {
+		if err := c.wait(ctx, wait); err != nil {
 			return err
 		}
-		delay = min(delay*2, maxRetryDelay)
 	}
 }
 
@@ -160,7 +181,10 @@ func (c *apiClient) do(ctx context.Context, path string, query url.Values, out a
 	decErr := json.Unmarshal(raw, &env)
 	if resp.StatusCode != http.StatusOK && (decErr != nil || env.Code == 0) {
 		ae := &apiError{path: path, status: resp.StatusCode, message: snippet(raw)}
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+		if resp.StatusCode == http.StatusTooManyRequests {
+			return retryable{err: ae, throttled: true}
+		}
+		if resp.StatusCode >= 500 {
 			return retryable{err: ae}
 		}
 		return ae
@@ -171,7 +195,9 @@ func (c *apiClient) do(ctx context.Context, path string, query url.Values, out a
 	if env.Code != 0 {
 		ae := &apiError{path: path, status: resp.StatusCode, code: env.Code, message: env.Message}
 		switch {
-		case throttleCodes[env.Code], transientCodes[env.Code]:
+		case throttleCodes[env.Code]:
+			return retryable{err: ae, throttled: true}
+		case transientCodes[env.Code]:
 			return retryable{err: ae}
 		case authCodes[env.Code]:
 			return synclet.ConfigError(ae)

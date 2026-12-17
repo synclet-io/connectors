@@ -8,31 +8,57 @@
         "ad_id": "1820000000000001",
         "advertiser_id": "1000000001",
         "campaign_id": "1800000000000001",
+        "campaign_name": "Example Campaign A",
         "adgroup_id": "1810000000000001",
+        "adgroup_name": "Example Ad Group A",
         "ad_name": "Example Ad A1",
         "ad_format": "SINGLE_VIDEO",
+        "creative_type": "CUSTOM",
         "ad_text": "Example ad text",
         "call_to_action": "LEARN_MORE",
         "landing_page_url": "https://example.com/landing",
         "operation_status": "ENABLE",
         "secondary_status": "AD_STATUS_DELIVERY_OK",
         "create_time": "2026-07-01 09:10:00",
-        "modify_time": "2026-09-03 12:00:00"
+        "modify_time": "2026-09-03 12:00:00",
+        "utm_params": [
+          {
+            "key": "utm_source",
+            "value": "tiktok"
+          },
+          {
+            "key": "utm_content",
+            "value": "__AID__"
+          }
+        ]
       },
       {
         "ad_id": "1820000000000002",
         "advertiser_id": "1000000001",
         "campaign_id": "1800000000000001",
+        "campaign_name": "Example Campaign A",
         "adgroup_id": "1810000000000001",
+        "adgroup_name": "Example Ad Group A",
         "ad_name": "Example Ad A2",
         "ad_format": "SINGLE_VIDEO",
+        "creative_type": "CUSTOM",
         "ad_text": "Example ad text",
         "call_to_action": "LEARN_MORE",
         "landing_page_url": "https://example.com/landing",
         "operation_status": "ENABLE",
         "secondary_status": "AD_STATUS_DELIVERY_OK",
         "create_time": "2026-07-01 09:10:00",
-        "modify_time": "2026-09-03 12:00:00"
+        "modify_time": "2026-09-03 12:00:00",
+        "utm_params": [
+          {
+            "key": "utm_source",
+            "value": "tiktok"
+          },
+          {
+            "key": "utm_content",
+            "value": "__AID__"
+          }
+        ]
       }
     ],
     "page_info": {
