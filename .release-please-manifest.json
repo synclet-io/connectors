@@ -28,7 +28,7 @@
   "connectors/source-salesforce": "0.1.0",
   "connectors/source-shopify": "0.1.0",
   "connectors/source-solidgate": "0.3.0",
-  "connectors/source-tiktok-marketing": "0.1.0",
+  "connectors/source-tiktok-marketing": "0.2.0",
   "connectors/destination-databricks": "0.1.0",
   "connectors/destination-dev-null": "0.1.0",
   "connectors/destination-redshift": "0.1.0",

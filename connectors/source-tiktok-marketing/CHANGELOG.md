@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/synclet-io/connectors/compare/source-tiktok-marketing-v0.1.0...source-tiktok-marketing-v0.2.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **source-tiktok-marketing:** include_deleted adds deleted objects to every stream by default, the environment setting is gone and advertisers emits industry_id instead of industry.
+
+### Features
+
+* **source-tiktok-marketing:** ad report by country, deleted objects, no sandbox ([ceb0f04](https://github.com/synclet-io/connectors/commit/ceb0f04aebd32f658227587ac59fadb4b67080ff))
+
 ## 0.1.0 (2026-10-19)
 
 
