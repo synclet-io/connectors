@@ -12,15 +12,9 @@ const (
 	defaultLookbackDays = 3
 	maxLookbackDays     = 30
 
-	envProduction = "production"
-	envSandbox    = "sandbox"
+	// baseURL is the root of the TikTok Business API.
+	baseURL = "https://business-api.tiktok.com/open_api/v1.3/"
 )
-
-// baseURLs are the API roots of each environment.
-var baseURLs = map[string]string{
-	envProduction: "https://business-api.tiktok.com/open_api/v1.3/",
-	envSandbox:    "https://sandbox-ads.tiktok.com/open_api/v1.3/",
-}
 
 // Config is the connector configuration.
 type Config struct {
@@ -29,7 +23,9 @@ type Config struct {
 	StartDate     string   `json:"start_date"`
 	EndDate       string   `json:"end_date,omitempty"`
 	LookbackDays  *int     `json:"lookback_days,omitempty"`
-	Environment   string   `json:"environment,omitempty"`
+	// IncludeDeleted reads deleted campaigns, ad groups and ads and their
+	// report rows; nil means true.
+	IncludeDeleted *bool `json:"include_deleted,omitempty"`
 }
 
 func (c Config) validate() error {
@@ -59,9 +55,6 @@ func (c Config) validate() error {
 	if n := c.lookback(); n < 0 || n > maxLookbackDays {
 		errs = append(errs, fmt.Errorf("lookback_days %d is not between 0 and %d", n, maxLookbackDays))
 	}
-	if _, ok := baseURLs[c.environment()]; !ok {
-		errs = append(errs, fmt.Errorf("environment %q is neither %s nor %s", c.Environment, envProduction, envSandbox))
-	}
 	return errors.Join(errs...)
 }
 
@@ -81,11 +74,8 @@ func (c Config) lookback() int {
 	return *c.LookbackDays
 }
 
-func (c Config) environment() string {
-	if c.Environment == "" {
-		return envProduction
-	}
-	return c.Environment
+func (c Config) includeDeleted() bool {
+	return c.IncludeDeleted == nil || *c.IncludeDeleted
 }
 
 // start returns start_date as a UTC day.

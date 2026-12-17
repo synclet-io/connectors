@@ -1,0 +1,52 @@
+[
+  {
+    "dimensions": {
+      "ad_id": "1820000000000003",
+      "stat_time_day": "2026-09-15 00:00:00",
+      "country_code": "DE"
+    },
+    "metrics": {
+      "campaign_id": "1800000000000002",
+      "campaign_name": "Example Campaign B",
+      "adgroup_id": "1810000000000002",
+      "adgroup_name": "Example Ad Group B",
+      "ad_name": "Example Ad B1",
+      "spend": "15.00",
+      "impressions": "1500",
+      "clicks": "30",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "1200",
+      "frequency": "1.25",
+      "conversion": "1",
+      "cost_per_conversion": "15.00",
+      "conversion_rate": "3.33"
+    }
+  },
+  {
+    "dimensions": {
+      "ad_id": "1820000000000003",
+      "stat_time_day": "2026-10-16 00:00:00",
+      "country_code": "AT"
+    },
+    "metrics": {
+      "campaign_id": "1800000000000002",
+      "campaign_name": "Example Campaign B",
+      "adgroup_id": "1810000000000002",
+      "adgroup_name": "Example Ad Group B",
+      "ad_name": "Example Ad B1",
+      "spend": "4.00",
+      "impressions": "400",
+      "clicks": "8",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "320",
+      "frequency": "1.25",
+      "conversion": "0",
+      "cost_per_conversion": "-",
+      "conversion_rate": "0.00"
+    }
+  }
+]

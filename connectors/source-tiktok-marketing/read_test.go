@@ -74,7 +74,7 @@ func TestReadEntities(t *testing.T) {
 	assert.Equal(t, map[string]any{
 		"advertiser_id": testAdvertiserA, "name": "Example Advertiser A", "company": "Example Company A",
 		"status": "STATUS_ENABLE", "role": "ROLE_ADVERTISER", "currency": "USD", "timezone": "Etc/GMT",
-		"display_timezone": "Etc/GMT", "country": "US", "industry": "290101",
+		"display_timezone": "Etc/GMT", "country": "US", "industry_id": "290101",
 		"description": "Synthetic test advertiser", "balance": 1000.0, "create_time": 1767225600.0,
 	}, advertisers[0])
 	infos := h.of("advertiser/info/")
@@ -99,8 +99,47 @@ func TestReadEntities(t *testing.T) {
 	assert.Equal(t, testAdvertiserB, gets[2].query.Get("advertiser_id"))
 
 	assert.NotEmpty(t, records(t, out, streamAdGroups))
-	assert.NotEmpty(t, records(t, out, streamAds))
+	ads := records(t, out, streamAds)
+	require.Len(t, ads, 3)
+	assert.Equal(t, map[string]any{
+		"ad_id": "1820000000000001", "advertiser_id": testAdvertiserA,
+		"campaign_id": "1800000000000001", "campaign_name": "Example Campaign A",
+		"adgroup_id": "1810000000000001", "adgroup_name": "Example Ad Group A",
+		"ad_name": "Example Ad A1", "ad_format": "SINGLE_VIDEO", "creative_type": "CUSTOM", "ad_text": "Example ad text",
+		"call_to_action": "LEARN_MORE", "landing_page_url": "https://example.com/landing",
+		"operation_status": "ENABLE", "secondary_status": "AD_STATUS_DELIVERY_OK",
+		"create_time": "2026-07-01 09:10:00", "modify_time": "2026-09-03 12:00:00",
+		"utm_params": []any{
+			map[string]any{"key": "utm_source", "value": "tiktok"},
+			map[string]any{"key": "utm_content", "value": "__AID__"},
+		},
+	}, ads[0])
 	assert.Empty(t, out.States(), "full refresh entity streams save no state")
+
+	for path, status := range map[string]string{
+		"campaign/get/": "CAMPAIGN_STATUS_ALL", "adgroup/get/": "ADGROUP_STATUS_ALL", "ad/get/": "AD_STATUS_ALL",
+	} {
+		for _, r := range h.of(path) {
+			assert.JSONEq(t, `{"secondary_status":"`+status+`"}`, r.query.Get("filtering"), "%s reads deleted objects by default", path)
+		}
+	}
+	assert.Empty(t, infos[0].query.Get("filtering"), "advertiser/info/ has no status filter")
+}
+
+func TestReadEntitiesWithoutDeleted(t *testing.T) {
+	srv, h := fixtureServer(t, nil)
+	src, _ := testSource(srv)
+	off := false
+	out := runRead(t, src, testConfig(t, func(c *Config) { c.IncludeDeleted = &off }),
+		configured(t, src, synclet.SyncModeFullRefresh, streamCampaigns, streamAdGroups, streamAds), nil)
+	require.NoError(t, out.Err)
+	for _, path := range []string{"campaign/get/", "adgroup/get/", "ad/get/"} {
+		reqs := h.of(path)
+		require.NotEmpty(t, reqs, path)
+		for _, r := range reqs {
+			assert.NotContains(t, r.query, "filtering", "%s without include_deleted", path)
+		}
+	}
 }
 
 func TestReadUnknownStream(t *testing.T) {

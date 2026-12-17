@@ -24,9 +24,22 @@ func readAdvertisers(ctx context.Context, c *apiClient, cfg Config, d streamDef,
 	return nil
 }
 
+// readEntity reads the objects of a get endpoint for every advertiser; with
+// include_deleted it asks for every secondary status, deleted included.
 func readEntity(ctx context.Context, c *apiClient, cfg Config, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
+	var filtering string
+	if cfg.includeDeleted() {
+		b, err := json.Marshal(map[string]string{"secondary_status": d.allStatus})
+		if err != nil {
+			return err
+		}
+		filtering = string(b)
+	}
 	for _, adv := range cfg.advertisers() {
 		q := url.Values{"advertiser_id": {adv}, "fields": {jsonList(d.requestFields()...)}}
+		if filtering != "" {
+			q.Set("filtering", filtering)
+		}
 		err := c.list(ctx, d.path, q, func(obj map[string]any) error {
 			return em.Record(desc, record(d.fields, obj))
 		})
@@ -62,6 +75,9 @@ func convert(f field, v any) (any, bool) {
 		switch typ {
 		case synclet.String:
 			return stringValue(v)
+		case synclet.Array:
+			list, ok := v.([]any)
+			return list, ok
 		case synclet.Number, synclet.Integer:
 			s, ok := numberText(v)
 			if !ok {

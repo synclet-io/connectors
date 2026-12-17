@@ -15,10 +15,13 @@
     "ads"
   ],
   "allowed_hosts": [
-    "business-api.tiktok.com",
-    "sandbox-ads.tiktok.com"
+    "business-api.tiktok.com"
   ],
-  "breaking_changes": {},
+  "breaking_changes": {
+    "0.2.0": {
+      "message": "include_deleted, true by default, adds deleted campaigns, ad groups and ads to the entity streams and their rows to the report streams; set it to false to keep the 0.1 data. Without end_date the report streams read up to tomorrow (UTC). The environment setting and the sandbox are gone, as TikTok retired the sandbox. The advertisers stream emits industry_id instead of the deprecated industry. Refresh the source schema."
+    }
+  },
   "external_documentation_urls": [],
   "api_versions": [
     {

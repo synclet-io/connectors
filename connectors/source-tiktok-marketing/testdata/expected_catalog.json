@@ -37,7 +37,7 @@
         "display_timezone": {
           "type": "string"
         },
-        "industry": {
+        "industry_id": {
           "type": "string"
         },
         "name": {
@@ -199,6 +199,9 @@
         "adgroup_id": {
           "type": "string"
         },
+        "adgroup_name": {
+          "type": "string"
+        },
         "advertiser_id": {
           "type": "string"
         },
@@ -208,7 +211,13 @@
         "campaign_id": {
           "type": "string"
         },
+        "campaign_name": {
+          "type": "string"
+        },
         "create_time": {
+          "type": "string"
+        },
+        "creative_type": {
           "type": "string"
         },
         "landing_page_url": {
@@ -222,6 +231,20 @@
         },
         "secondary_status": {
           "type": "string"
+        },
+        "utm_params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -273,6 +296,124 @@
             "null",
             "number"
           ]
+        },
+        "cpc": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cpm": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "ctr": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "frequency": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "impressions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "reach": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "spend": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "stat_time_day": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    {
+      "name": "ads_report_by_country_daily",
+      "namespace": "tiktok_marketing",
+      "sync_modes": [
+        "full_refresh",
+        "incremental"
+      ],
+      "primary_key": [
+        [
+          "ad_id"
+        ],
+        [
+          "country_code"
+        ],
+        [
+          "stat_time_day"
+        ]
+      ],
+      "cursor": [
+        "stat_time_day"
+      ],
+      "properties": {
+        "ad_id": {
+          "type": "string"
+        },
+        "ad_name": {
+          "type": "string"
+        },
+        "adgroup_id": {
+          "type": "string"
+        },
+        "adgroup_name": {
+          "type": "string"
+        },
+        "advertiser_id": {
+          "type": "string"
+        },
+        "campaign_id": {
+          "type": "string"
+        },
+        "campaign_name": {
+          "type": "string"
+        },
+        "clicks": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "conversion_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "country_code": {
+          "type": "string"
         },
         "cpc": {
           "type": [

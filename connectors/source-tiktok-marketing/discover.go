@@ -16,6 +16,7 @@ const (
 	streamAdGroups               = "ad_groups"
 	streamAds                    = "ads"
 	streamAdsReportDaily         = "ads_report_daily"
+	streamAdsReportByCountry     = "ads_report_by_country_daily"
 	streamAdGroupsReportDaily    = "ad_groups_report_daily"
 	streamCampaignsReportDaily   = "campaigns_report_daily"
 	streamAdvertisersReportDaily = "advertisers_report_daily"
@@ -32,11 +33,13 @@ const (
 	kindReport
 )
 
-// field is one top-level field of a stream's schema.
+// field is one top-level field of a stream's schema; items is the schema of
+// the elements of an array field.
 type field struct {
 	name   string
 	typ    []synclet.PropType
 	format synclet.FormatType
+	items  map[string]any
 }
 
 // streamDef describes one stream and how it is read.
@@ -45,12 +48,20 @@ type streamDef struct {
 	kind   streamKind
 	fields []field
 	pk     []string
-	// path is the get endpoint of a kindEntity stream.
-	path string
-	// dataLevel and dimension are the report request of a kindReport stream:
-	// its data_level and the id dimension next to stat_time_day.
-	dataLevel string
-	dimension string
+	// path is the get endpoint of a kindEntity stream, and allStatus the
+	// secondary_status filter value that includes deleted objects.
+	path      string
+	allStatus string
+	// dataLevel, dimension and breakdown are the report request of a
+	// kindReport stream: its data_level, the id dimension next to
+	// stat_time_day and an optional third dimension. attributes are the
+	// attribute metrics it asks for next to reportMetrics, and statusFilter
+	// the filter that includes deleted objects, empty at the advertiser level.
+	dataLevel    string
+	dimension    string
+	breakdown    string
+	attributes   []string
+	statusFilter string
 }
 
 func (d streamDef) incremental() bool { return d.kind == kindReport }
@@ -67,7 +78,7 @@ func (d streamDef) requestFields() []string {
 func (d streamDef) stream() synclet.Stream {
 	props := map[synclet.PropertyName]synclet.PropertySpec{}
 	for _, f := range d.fields {
-		props[synclet.PropertyName(f.name)] = synclet.PropertySpec{PropertyType: typed(f.typ...), Format: f.format}
+		props[synclet.PropertyName(f.name)] = synclet.PropertySpec{PropertyType: typed(f.typ...), Format: f.format, Items: f.items}
 	}
 	s := synclet.Stream{
 		Name:                    d.name,
@@ -103,24 +114,47 @@ var reportMetrics = []string{
 	"conversion", "cost_per_conversion", "conversion_rate",
 }
 
-func report(name, dataLevel, dimension string) streamDef {
+// report returns the report stream d with its fields and primary key: the
+// advertiser, the dimensions, the attributes as strings and the metrics.
+func report(d streamDef) streamDef {
 	fs := fields(synclet.String, "advertiser_id")
-	if dimension != "advertiser_id" {
-		fs = append(fs, fields(synclet.String, dimension)...)
+	if d.dimension != "advertiser_id" {
+		fs = append(fs, fields(synclet.String, d.dimension)...)
+	}
+	d.pk = []string{d.dimension}
+	if d.breakdown != "" {
+		fs = append(fs, fields(synclet.String, d.breakdown)...)
+		d.pk = append(d.pk, d.breakdown)
 	}
 	fs = append(fs, field{name: cursorField, typ: []synclet.PropType{synclet.String}, format: synclet.Date})
+	d.pk = append(d.pk, cursorField)
+	fs = append(fs, fields(synclet.String, d.attributes...)...)
 	for _, m := range reportMetrics {
 		fs = append(fs, field{name: m, typ: []synclet.PropType{synclet.Null, synclet.Number}})
 	}
-	return streamDef{
-		name: name, kind: kindReport, fields: fs,
-		pk:        []string{dimension, cursorField},
-		dataLevel: dataLevel, dimension: dimension,
-	}
+	d.kind, d.fields = kindReport, fs
+	return d
 }
 
-func entity(name, path, pk string, fs ...[]field) streamDef {
-	return streamDef{name: name, kind: kindEntity, path: path, fields: concat(fs...), pk: []string{pk}}
+// reportDimensions returns the dimensions a report request of d asks for.
+func (d streamDef) reportDimensions() []string {
+	dims := []string{d.dimension, cursorField}
+	if d.breakdown != "" {
+		dims = append(dims, d.breakdown)
+	}
+	return dims
+}
+
+func entity(name, path, pk, allStatus string, fs ...[]field) streamDef {
+	return streamDef{name: name, kind: kindEntity, path: path, allStatus: allStatus, fields: concat(fs...), pk: []string{pk}}
+}
+
+// utmParams is the URL parameters of an ad, a list of {key, value}.
+var utmParams = field{
+	name: "utm_params", typ: []synclet.PropType{synclet.Array},
+	items: map[string]any{"type": "object", "properties": map[string]any{
+		"key": map[string]any{"type": "string"}, "value": map[string]any{"type": "string"},
+	}},
 }
 
 // streamDefs lists every stream in discover order.
@@ -130,29 +164,35 @@ var streamDefs = []streamDef{
 		kind: kindAdvertisers,
 		fields: concat(
 			fields(synclet.String, "advertiser_id", "name", "company", "status", "role", "currency", "timezone",
-				"display_timezone", "country", "industry", "description"),
+				"display_timezone", "country", "industry_id", "description"),
 			fields(synclet.Number, "balance"),
 			fields(synclet.Integer, "create_time"),
 		),
 		pk: []string{"advertiser_id"},
 	},
-	entity(streamCampaigns, "campaign/get/", "campaign_id",
+	entity(streamCampaigns, "campaign/get/", "campaign_id", "CAMPAIGN_STATUS_ALL",
 		fields(synclet.String, "campaign_id", "advertiser_id", "campaign_name", "campaign_type", "objective_type",
 			"budget_mode", "operation_status", "secondary_status", "create_time", "modify_time"),
 		fields(synclet.Number, "budget")),
-	entity(streamAdGroups, "adgroup/get/", "adgroup_id",
+	entity(streamAdGroups, "adgroup/get/", "adgroup_id", "ADGROUP_STATUS_ALL",
 		fields(synclet.String, "adgroup_id", "advertiser_id", "campaign_id", "adgroup_name", "placement_type",
 			"budget_mode", "bid_type", "optimization_goal", "billing_event", "schedule_type", "schedule_start_time",
 			"schedule_end_time", "operation_status", "secondary_status", "create_time", "modify_time"),
 		fields(synclet.Number, "budget", "bid_price")),
-	entity(streamAds, "ad/get/", "ad_id",
-		fields(synclet.String, "ad_id", "advertiser_id", "campaign_id", "adgroup_id", "ad_name", "ad_format",
-			"ad_text", "call_to_action", "landing_page_url", "operation_status", "secondary_status",
-			"create_time", "modify_time")),
-	report(streamAdsReportDaily, "AUCTION_AD", "ad_id"),
-	report(streamAdGroupsReportDaily, "AUCTION_ADGROUP", "adgroup_id"),
-	report(streamCampaignsReportDaily, "AUCTION_CAMPAIGN", "campaign_id"),
-	report(streamAdvertisersReportDaily, "AUCTION_ADVERTISER", "advertiser_id"),
+	entity(streamAds, "ad/get/", "ad_id", "AD_STATUS_ALL",
+		fields(synclet.String, "ad_id", "advertiser_id", "campaign_id", "campaign_name", "adgroup_id", "adgroup_name",
+			"ad_name", "ad_format", "creative_type", "ad_text", "call_to_action", "landing_page_url", "operation_status",
+			"secondary_status", "create_time", "modify_time"),
+		[]field{utmParams}),
+	report(streamDef{name: streamAdsReportDaily, dataLevel: "AUCTION_AD", dimension: "ad_id", statusFilter: "ad_status"}),
+	report(streamDef{
+		name: streamAdsReportByCountry, dataLevel: "AUCTION_AD", dimension: "ad_id", breakdown: "country_code",
+		attributes:   []string{"campaign_id", "campaign_name", "adgroup_id", "adgroup_name", "ad_name"},
+		statusFilter: "ad_status",
+	}),
+	report(streamDef{name: streamAdGroupsReportDaily, dataLevel: "AUCTION_ADGROUP", dimension: "adgroup_id", statusFilter: "adgroup_status"}),
+	report(streamDef{name: streamCampaignsReportDaily, dataLevel: "AUCTION_CAMPAIGN", dimension: "campaign_id", statusFilter: "campaign_status"}),
+	report(streamDef{name: streamAdvertisersReportDaily, dataLevel: "AUCTION_ADVERTISER", dimension: "advertiser_id"}),
 }
 
 func streamByName(name string) (streamDef, bool) {

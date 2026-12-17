@@ -9,7 +9,7 @@
     "timezone": "Etc/GMT",
     "display_timezone": "Etc/GMT",
     "country": "US",
-    "industry": "290101",
+    "industry_id": "290101",
     "description": "Synthetic test advertiser",
     "balance": 1000.0,
     "create_time": 1767225600
@@ -24,7 +24,7 @@
     "timezone": "Europe/Berlin",
     "display_timezone": "Europe/Berlin",
     "country": "DE",
-    "industry": "290102",
+    "industry_id": "290102",
     "description": "",
     "balance": 250.5,
     "create_time": 1767312000

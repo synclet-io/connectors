@@ -54,7 +54,7 @@ func TestReportIncremental(t *testing.T) {
 		{name: "lookback 0", cfg: Config{LookbackDays: lookback(0)}, saved: "2026-10-10", since: "2026-10-10", until: "2026-10-18"},
 		{name: "lookback 10", cfg: Config{LookbackDays: lookback(10)}, saved: "2026-10-10", since: "2026-09-30", until: "2026-10-18"},
 		{name: "config end_date", cfg: Config{EndDate: "2026-10-05"}, since: "2026-08-01", until: "2026-10-05"},
-		{name: "future end_date stops at today", cfg: Config{EndDate: "2026-12-01"}, since: "2026-08-01", until: "2026-10-18"},
+		{name: "future end_date stops at the last day", cfg: Config{EndDate: "2026-12-01"}, since: "2026-08-01", until: "2026-10-18"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -67,12 +67,12 @@ func TestReportIncremental(t *testing.T) {
 		})
 	}
 
-	t.Run("first read walks 30-day windows from start_date and saves after each", func(t *testing.T) {
+	t.Run("first read walks 30-day windows from start_date to tomorrow (UTC) and saves after each", func(t *testing.T) {
 		srv, h := fixtureServer(t, nil)
 		src, _ := testSource(srv)
 		out := runRead(t, src, testConfig(t, onlyAdvertiserA), configured(t, src, synclet.SyncModeIncremental, streamAdsReportDaily), nil)
 		require.NoError(t, out.Err)
-		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-31..2026-09-29", "2026-09-30..2026-10-18"}, windows(h, testAdvertiserA))
+		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-31..2026-09-29", "2026-09-30..2026-10-19"}, windows(h, testAdvertiserA))
 		req := h.of(reportPath)[0].query
 		assert.Equal(t, "BASIC", req.Get("report_type"))
 		assert.Equal(t, "AUCTION_AD", req.Get("data_level"))
@@ -80,7 +80,7 @@ func TestReportIncremental(t *testing.T) {
 
 		states := out.States()
 		require.Len(t, states, 3, "one state per window")
-		for i, day := range []string{"2026-08-30", "2026-09-29", "2026-10-18"} {
+		for i, day := range []string{"2026-08-30", "2026-09-29", "2026-10-19"} {
 			assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"`+day+`"}}}`, string(states[i].Stream.StreamState))
 		}
 
@@ -106,8 +106,8 @@ func TestReportIncremental(t *testing.T) {
 		state := reportStateMsg(streamCampaignsReportDaily, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-10"},"1000000002":{"stat_time_day":"2026-08-02"}}}`)
 		out := runRead(t, src, testConfig(t, nil), configured(t, src, synclet.SyncModeIncremental, streamCampaignsReportDaily), state)
 		require.NoError(t, out.Err)
-		assert.Equal(t, []string{"2026-10-07..2026-10-18"}, windows(h, testAdvertiserA))
-		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-31..2026-09-29", "2026-09-30..2026-10-18"}, windows(h, testAdvertiserB))
+		assert.Equal(t, []string{"2026-10-07..2026-10-19"}, windows(h, testAdvertiserA))
+		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-31..2026-09-29", "2026-09-30..2026-10-19"}, windows(h, testAdvertiserB))
 
 		var daysA []string
 		for _, r := range records(t, out, streamCampaignsReportDaily) {
@@ -119,9 +119,9 @@ func TestReportIncremental(t *testing.T) {
 
 		states := out.States()
 		require.Len(t, states, 4)
-		assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-18"},"1000000002":{"stat_time_day":"2026-08-02"}}}`,
+		assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-19"},"1000000002":{"stat_time_day":"2026-08-02"}}}`,
 			string(states[0].Stream.StreamState))
-		assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-18"},"1000000002":{"stat_time_day":"2026-10-18"}}}`,
+		assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-19"},"1000000002":{"stat_time_day":"2026-10-19"}}}`,
 			string(states[3].Stream.StreamState))
 	})
 
@@ -131,7 +131,7 @@ func TestReportIncremental(t *testing.T) {
 		state := reportStateMsg(streamAdvertisersReportDaily, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-10"}}}`)
 		out := runRead(t, src, testConfig(t, onlyAdvertiserA), configured(t, src, synclet.SyncModeFullRefresh, streamAdvertisersReportDaily), state)
 		require.NoError(t, out.Err)
-		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-31..2026-09-29", "2026-09-30..2026-10-18"}, windows(h, testAdvertiserA))
+		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-31..2026-09-29", "2026-09-30..2026-10-19"}, windows(h, testAdvertiserA))
 		assert.Empty(t, out.States())
 		assert.Len(t, records(t, out, streamAdvertisersReportDaily), 11)
 	})
@@ -147,9 +147,9 @@ func TestWindowHalving(t *testing.T) {
 		require.NoError(t, out.Err)
 		assert.Equal(t, []string{
 			"2026-08-01..2026-08-30", "2026-08-01..2026-08-15", "2026-08-16..2026-08-30", "2026-08-31..2026-09-14",
-			"2026-09-15..2026-09-29", "2026-09-30..2026-10-14", "2026-10-15..2026-10-18",
+			"2026-09-15..2026-09-29", "2026-09-30..2026-10-14", "2026-10-15..2026-10-19",
 		}, windows(h, testAdvertiserA))
-		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-31..2026-09-29", "2026-09-30..2026-10-18"}, windows(h, testAdvertiserB),
+		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-31..2026-09-29", "2026-09-30..2026-10-19"}, windows(h, testAdvertiserB),
 			"another advertiser starts at 30 days")
 		assert.Len(t, records(t, out, streamAdGroupsReportDaily), 22)
 	})
@@ -208,4 +208,80 @@ func TestReportRowOutsideWindow(t *testing.T) {
 			assert.Empty(t, out.States())
 		})
 	}
+}
+
+func TestReportDeletedFilter(t *testing.T) {
+	statusFilter := func(f string) string {
+		return `[{"field_name":"` + f + `","filter_type":"IN","filter_value":"[\"STATUS_ALL\"]"}]`
+	}
+	tests := []struct {
+		stream, filtering string
+	}{
+		{stream: streamAdsReportDaily, filtering: statusFilter("ad_status")},
+		{stream: streamAdsReportByCountry, filtering: statusFilter("ad_status")},
+		{stream: streamAdGroupsReportDaily, filtering: statusFilter("adgroup_status")},
+		{stream: streamCampaignsReportDaily, filtering: statusFilter("campaign_status")},
+		{stream: streamAdvertisersReportDaily},
+	}
+	for _, tt := range tests {
+		t.Run(tt.stream+" by default", func(t *testing.T) {
+			srv, h := fixtureServer(t, nil)
+			src, _ := testSource(srv)
+			out := runRead(t, src, testConfig(t, onlyAdvertiserA), configured(t, src, synclet.SyncModeIncremental, tt.stream), nil)
+			require.NoError(t, out.Err)
+			reqs := h.of(reportPath)
+			require.NotEmpty(t, reqs)
+			for _, r := range reqs {
+				if tt.filtering == "" {
+					assert.NotContains(t, r.query, "filtering", "the advertiser level has no status filter")
+					continue
+				}
+				assert.JSONEq(t, tt.filtering, r.query.Get("filtering"))
+			}
+		})
+		t.Run(tt.stream+" without include_deleted", func(t *testing.T) {
+			srv, h := fixtureServer(t, nil)
+			src, _ := testSource(srv)
+			off := false
+			cfg := testConfig(t, func(c *Config) { onlyAdvertiserA(c); c.IncludeDeleted = &off })
+			out := runRead(t, src, cfg, configured(t, src, synclet.SyncModeIncremental, tt.stream), nil)
+			require.NoError(t, out.Err)
+			for _, r := range h.of(reportPath) {
+				assert.NotContains(t, r.query, "filtering")
+			}
+		})
+	}
+}
+
+func TestReportByCountry(t *testing.T) {
+	srv, h := fixtureServer(t, nil)
+	src, _ := testSource(srv)
+	out := runRead(t, src, testConfig(t, onlyAdvertiserA), configured(t, src, synclet.SyncModeIncremental, streamAdsReportByCountry), nil)
+	require.NoError(t, out.Err)
+
+	req := h.of(reportPath)[0].query
+	assert.Equal(t, "AUCTION_AD", req.Get("data_level"))
+	assert.JSONEq(t, `["ad_id","stat_time_day","country_code"]`, req.Get("dimensions"))
+	var metrics []string
+	require.NoError(t, json.Unmarshal([]byte(req.Get("metrics")), &metrics))
+	assert.Equal(t, slices.Concat(reportMetrics, []string{"campaign_id", "campaign_name", "adgroup_id", "adgroup_name", "ad_name"}), metrics)
+
+	recs := records(t, out, streamAdsReportByCountry)
+	require.Len(t, recs, 6)
+	var countries []string
+	for _, r := range recs {
+		countries = append(countries, r["country_code"].(string))
+	}
+	assert.Equal(t, []string{"US", "DE", "US", "US", "None", "US"}, countries, "an undetermined country stays as the API sends it")
+	assert.Equal(t, map[string]any{
+		"advertiser_id": testAdvertiserA, "ad_id": "1820000000000001", "country_code": "DE", "stat_time_day": "2026-08-01",
+		"campaign_id": "1800000000000001", "campaign_name": "Example Campaign A",
+		"adgroup_id": "1810000000000001", "adgroup_name": "Example Ad Group A", "ad_name": "Example Ad A1",
+		"spend": 8.0, "impressions": 800.0, "clicks": 16.0, "ctr": 2.0, "cpc": 0.5, "cpm": 10.0,
+		"reach": 640.0, "frequency": 1.25, "conversion": 0.0, "cost_per_conversion": nil, "conversion_rate": 0.0,
+	}, recs[1])
+	assert.Equal(t, "2026-10-19", recs[5][cursorField], "the day after today (UTC) is read")
+	states := out.States()
+	require.NotEmpty(t, states)
+	assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-19"}}}`, string(states[len(states)-1].Stream.StreamState))
 }
