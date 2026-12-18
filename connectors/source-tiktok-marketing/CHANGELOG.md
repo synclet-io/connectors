@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/synclet-io/connectors/compare/source-tiktok-marketing-v0.2.1...source-tiktok-marketing-v0.2.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **source-tiktok-marketing:** no ad_status filter on ad-level reports ([1a12a39](https://github.com/synclet-io/connectors/commit/1a12a39ead2d57d21f478cee847e33fcf310c9fd))
+* **source-tiktok-marketing:** no ad_status filter on ad-level reports ([54abdc3](https://github.com/synclet-io/connectors/commit/54abdc3be4a5da11d798117e78843f8e701b98d0))
+
 ## [0.2.1](https://github.com/synclet-io/connectors/compare/source-tiktok-marketing-v0.2.0...source-tiktok-marketing-v0.2.1) (2026-12-18)
 
 
