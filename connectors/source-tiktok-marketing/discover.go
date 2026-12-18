@@ -87,7 +87,10 @@ type streamDef struct {
 	// kindReport stream: its data_level, the id dimension, the time
 	// dimension and an optional third dimension. attributes are the
 	// attribute metrics it asks for next to reportMetrics, and statusFilter
-	// the filter that includes deleted objects, empty at the advertiser level.
+	// the filter that includes deleted objects. It is empty at the ad level,
+	// where the API returns no rows for a report with a time dimension and an
+	// ad_status filter other than STATUS_NOT_DELETE, and at the advertiser
+	// level, which has no such filter.
 	dataLevel    string
 	dimension    string
 	grain        timeGrain
@@ -218,13 +221,12 @@ var streamDefs = []streamDef{
 			"ad_name", "ad_format", "creative_type", "ad_text", "call_to_action", "landing_page_url", "operation_status",
 			"secondary_status", "create_time", "modify_time"),
 		[]field{utmParams}),
-	report(streamDef{name: streamAdsReportDaily, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: dayGrain, statusFilter: "ad_status"}),
+	report(streamDef{name: streamAdsReportDaily, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: dayGrain}),
 	report(streamDef{
 		name: streamAdsReportByCountry, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: dayGrain, breakdown: "country_code",
-		attributes:   []string{"campaign_id", "campaign_name", "adgroup_id", "adgroup_name", "ad_name"},
-		statusFilter: "ad_status",
+		attributes: []string{"campaign_id", "campaign_name", "adgroup_id", "adgroup_name", "ad_name"},
 	}),
-	report(streamDef{name: streamAdsReportHourly, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: hourGrain, statusFilter: "ad_status"}),
+	report(streamDef{name: streamAdsReportHourly, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: hourGrain}),
 	report(streamDef{
 		name: streamAdGroupsReportDaily, dataLevel: "AUCTION_ADGROUP", dimension: "adgroup_id", grain: dayGrain,
 		statusFilter: "adgroup_status",

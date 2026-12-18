@@ -221,9 +221,9 @@ func TestReportDeletedFilter(t *testing.T) {
 	tests := []struct {
 		stream, filtering string
 	}{
-		{stream: streamAdsReportDaily, filtering: statusFilter("ad_status")},
-		{stream: streamAdsReportByCountry, filtering: statusFilter("ad_status")},
-		{stream: streamAdsReportHourly, filtering: statusFilter("ad_status")},
+		{stream: streamAdsReportDaily},
+		{stream: streamAdsReportByCountry},
+		{stream: streamAdsReportHourly},
 		{stream: streamAdGroupsReportDaily, filtering: statusFilter("adgroup_status")},
 		{stream: streamCampaignsReportDaily, filtering: statusFilter("campaign_status")},
 		{stream: streamAdvertisersReportDaily},
@@ -238,7 +238,7 @@ func TestReportDeletedFilter(t *testing.T) {
 			require.NotEmpty(t, reqs)
 			for _, r := range reqs {
 				if tt.filtering == "" {
-					assert.NotContains(t, r.query, "filtering", "the advertiser level has no status filter")
+					assert.NotContains(t, r.query, "filtering", "the ad and advertiser levels have no status filter")
 					continue
 				}
 				assert.JSONEq(t, tt.filtering, r.query.Get("filtering"))
