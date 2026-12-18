@@ -464,6 +464,104 @@
       }
     },
     {
+      "name": "ads_report_hourly",
+      "namespace": "tiktok_marketing",
+      "sync_modes": [
+        "full_refresh",
+        "incremental"
+      ],
+      "primary_key": [
+        [
+          "ad_id"
+        ],
+        [
+          "stat_time_hour"
+        ]
+      ],
+      "cursor": [
+        "stat_time_hour"
+      ],
+      "properties": {
+        "ad_id": {
+          "type": "string"
+        },
+        "advertiser_id": {
+          "type": "string"
+        },
+        "clicks": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "conversion_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cpc": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cpm": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "ctr": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "frequency": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "impressions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "reach": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "spend": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "stat_time_hour": {
+          "type": "string",
+          "format": "date-time",
+          "airbyte_type": "timestamp_without_timezone"
+        }
+      }
+    },
+    {
       "name": "ad_groups_report_daily",
       "namespace": "tiktok_marketing",
       "sync_modes": [

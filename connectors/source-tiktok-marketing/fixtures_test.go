@@ -75,10 +75,10 @@ func (h *hits) of(path string) []apiRequest {
 //   - advertiser/info/ answers the advertisers of testdata/advertiser/info.json
 //     whose ids are in advertiser_ids;
 //   - report/integrated/get/ answers the rows of
-//     testdata/report/<advertiser_id>_<data_level>.json, or
-//     <advertiser_id>_<data_level>_<third dimension>.json for a request with
-//     three dimensions, whose stat_time_day is between start_date and
-//     end_date, paged by page and page_size;
+//     testdata/report/<advertiser_id>_<data_level>.json, with
+//     _<dimension> appended for every dimension of the request after the id
+//     but stat_time_day, whose stat_time_day or stat_time_hour is between
+//     start_date and end_date, paged by page and page_size;
 //   - any other path answers testdata/<path>/<advertiser_id>_p<page>.json.
 //
 // overrides[path] replaces the responses of path with its fixtures in order,
@@ -189,8 +189,10 @@ func reportResponse(t *testing.T, q url.Values) []byte {
 	if err := json.Unmarshal([]byte(q.Get("dimensions")), &dims); err != nil {
 		t.Errorf("dimensions %q is not a JSON list: %v", q.Get("dimensions"), err)
 	}
-	if len(dims) == 3 {
-		file += "_" + dims[2]
+	for _, dim := range dims[min(1, len(dims)):] {
+		if dim != "stat_time_day" {
+			file += "_" + dim
+		}
 	}
 	var rows []map[string]any
 	if err := json.Unmarshal(readFixture(t, file), &rows); err != nil {
@@ -199,7 +201,11 @@ func reportResponse(t *testing.T, q url.Values) []byte {
 	start, end := q.Get("start_date"), q.Get("end_date")
 	var match []map[string]any
 	for _, r := range rows {
-		day, _ := r["dimensions"].(map[string]any)["stat_time_day"].(string)
+		dims, _ := r["dimensions"].(map[string]any)
+		day, _ := dims["stat_time_day"].(string)
+		if hour, ok := dims["stat_time_hour"].(string); ok {
+			day = hour
+		}
 		if day[:10] >= start && day[:10] <= end {
 			match = append(match, r)
 		}

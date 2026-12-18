@@ -17,13 +17,43 @@ const (
 	streamAds                    = "ads"
 	streamAdsReportDaily         = "ads_report_daily"
 	streamAdsReportByCountry     = "ads_report_by_country_daily"
+	streamAdsReportHourly        = "ads_report_hourly"
 	streamAdGroupsReportDaily    = "ad_groups_report_daily"
 	streamCampaignsReportDaily   = "campaigns_report_daily"
 	streamAdvertisersReportDaily = "advertisers_report_daily"
 )
 
-// cursorField is the cursor of every report stream.
-const cursorField = "stat_time_day"
+// The time dimensions of the report streams, each the cursor of its streams.
+const (
+	statTimeDay  = "stat_time_day"
+	statTimeHour = "stat_time_hour"
+)
+
+// timeGrain is the time dimension of a report stream: its cursor and how
+// long a date range one request may cover.
+type timeGrain struct {
+	dimension  string
+	unit       string // day or hour, as error messages name a row's time
+	windowDays int
+}
+
+var (
+	// dayGrain reads windows of up to 30 days; a range the API refuses with
+	// code 40067 is halved down to one day.
+	dayGrain = timeGrain{dimension: statTimeDay, unit: "day", windowDays: 30}
+	// hourGrain reads one day per request, the longest range the API allows
+	// with stat_time_hour.
+	hourGrain = timeGrain{dimension: statTimeHour, unit: "hour", windowDays: 1}
+)
+
+// field returns the schema field of the time dimension: a date, or a
+// date-time without a zone.
+func (g timeGrain) field() field {
+	if g.dimension == statTimeHour {
+		return field{name: g.dimension, typ: []synclet.PropType{synclet.String}, format: synclet.DateTime, airbyteType: synclet.TimestampWOTZ}
+	}
+	return field{name: g.dimension, typ: []synclet.PropType{synclet.String}, format: synclet.Date}
+}
 
 type streamKind int
 
@@ -36,10 +66,11 @@ const (
 // field is one top-level field of a stream's schema; items is the schema of
 // the elements of an array field.
 type field struct {
-	name   string
-	typ    []synclet.PropType
-	format synclet.FormatType
-	items  map[string]any
+	name        string
+	typ         []synclet.PropType
+	format      synclet.FormatType
+	airbyteType synclet.AirbytePropType
+	items       map[string]any
 }
 
 // streamDef describes one stream and how it is read.
@@ -52,13 +83,14 @@ type streamDef struct {
 	// secondary_status filter value that includes deleted objects.
 	path      string
 	allStatus string
-	// dataLevel, dimension and breakdown are the report request of a
-	// kindReport stream: its data_level, the id dimension next to
-	// stat_time_day and an optional third dimension. attributes are the
+	// dataLevel, dimension, grain and breakdown are the report request of a
+	// kindReport stream: its data_level, the id dimension, the time
+	// dimension and an optional third dimension. attributes are the
 	// attribute metrics it asks for next to reportMetrics, and statusFilter
 	// the filter that includes deleted objects, empty at the advertiser level.
 	dataLevel    string
 	dimension    string
+	grain        timeGrain
 	breakdown    string
 	attributes   []string
 	statusFilter string
@@ -78,7 +110,9 @@ func (d streamDef) requestFields() []string {
 func (d streamDef) stream() synclet.Stream {
 	props := map[synclet.PropertyName]synclet.PropertySpec{}
 	for _, f := range d.fields {
-		props[synclet.PropertyName(f.name)] = synclet.PropertySpec{PropertyType: typed(f.typ...), Format: f.format, Items: f.items}
+		pt := typed(f.typ...)
+		pt.AirbyteType = f.airbyteType
+		props[synclet.PropertyName(f.name)] = synclet.PropertySpec{PropertyType: pt, Format: f.format, Items: f.items}
 	}
 	s := synclet.Stream{
 		Name:                    d.name,
@@ -93,7 +127,7 @@ func (d streamDef) stream() synclet.Stream {
 	if d.incremental() {
 		s.SupportedSyncModes = append(s.SupportedSyncModes, synclet.SyncModeIncremental)
 		s.SourceDefinedCursor = true
-		s.DefaultCursorField = []string{cursorField}
+		s.DefaultCursorField = []string{d.grain.dimension}
 	}
 	return s
 }
@@ -126,8 +160,8 @@ func report(d streamDef) streamDef {
 		fs = append(fs, fields(synclet.String, d.breakdown)...)
 		d.pk = append(d.pk, d.breakdown)
 	}
-	fs = append(fs, field{name: cursorField, typ: []synclet.PropType{synclet.String}, format: synclet.Date})
-	d.pk = append(d.pk, cursorField)
+	fs = append(fs, d.grain.field())
+	d.pk = append(d.pk, d.grain.dimension)
 	fs = append(fs, fields(synclet.String, d.attributes...)...)
 	for _, m := range reportMetrics {
 		fs = append(fs, field{name: m, typ: []synclet.PropType{synclet.Null, synclet.Number}})
@@ -138,7 +172,7 @@ func report(d streamDef) streamDef {
 
 // reportDimensions returns the dimensions a report request of d asks for.
 func (d streamDef) reportDimensions() []string {
-	dims := []string{d.dimension, cursorField}
+	dims := []string{d.dimension, d.grain.dimension}
 	if d.breakdown != "" {
 		dims = append(dims, d.breakdown)
 	}
@@ -184,15 +218,22 @@ var streamDefs = []streamDef{
 			"ad_name", "ad_format", "creative_type", "ad_text", "call_to_action", "landing_page_url", "operation_status",
 			"secondary_status", "create_time", "modify_time"),
 		[]field{utmParams}),
-	report(streamDef{name: streamAdsReportDaily, dataLevel: "AUCTION_AD", dimension: "ad_id", statusFilter: "ad_status"}),
+	report(streamDef{name: streamAdsReportDaily, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: dayGrain, statusFilter: "ad_status"}),
 	report(streamDef{
-		name: streamAdsReportByCountry, dataLevel: "AUCTION_AD", dimension: "ad_id", breakdown: "country_code",
+		name: streamAdsReportByCountry, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: dayGrain, breakdown: "country_code",
 		attributes:   []string{"campaign_id", "campaign_name", "adgroup_id", "adgroup_name", "ad_name"},
 		statusFilter: "ad_status",
 	}),
-	report(streamDef{name: streamAdGroupsReportDaily, dataLevel: "AUCTION_ADGROUP", dimension: "adgroup_id", statusFilter: "adgroup_status"}),
-	report(streamDef{name: streamCampaignsReportDaily, dataLevel: "AUCTION_CAMPAIGN", dimension: "campaign_id", statusFilter: "campaign_status"}),
-	report(streamDef{name: streamAdvertisersReportDaily, dataLevel: "AUCTION_ADVERTISER", dimension: "advertiser_id"}),
+	report(streamDef{name: streamAdsReportHourly, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: hourGrain, statusFilter: "ad_status"}),
+	report(streamDef{
+		name: streamAdGroupsReportDaily, dataLevel: "AUCTION_ADGROUP", dimension: "adgroup_id", grain: dayGrain,
+		statusFilter: "adgroup_status",
+	}),
+	report(streamDef{
+		name: streamCampaignsReportDaily, dataLevel: "AUCTION_CAMPAIGN", dimension: "campaign_id", grain: dayGrain,
+		statusFilter: "campaign_status",
+	}),
+	report(streamDef{name: streamAdvertisersReportDaily, dataLevel: "AUCTION_ADVERTISER", dimension: "advertiser_id", grain: dayGrain}),
 }
 
 func streamByName(name string) (streamDef, bool) {

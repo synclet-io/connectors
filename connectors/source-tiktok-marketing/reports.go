@@ -13,11 +13,33 @@ import (
 	synclet "github.com/synclet-io/synclet-go-sdk"
 )
 
-// windowDays is the longest date range of one report request. A range the
-// API refuses with code 40067 is halved down to one day.
-const windowDays = 30
+// apiHourLayout is how the API sends stat_time_day and stat_time_hour.
+const apiHourLayout = "2006-01-02 15:04:05"
 
-// reportState is the STREAM state of a report stream.
+// hourLayout is a stat_time_hour value of a record: a time without a zone, in
+// the advertiser's time zone.
+const hourLayout = "2006-01-02T15:04:05"
+
+// parse returns the record value of a time the API sent and its day,
+// YYYY-MM-DD: the day itself for stat_time_day, from "YYYY-MM-DD" or
+// "YYYY-MM-DD HH:MM:SS", and YYYY-MM-DDTHH:MM:SS for stat_time_hour.
+func (g timeGrain) parse(v string) (value, day string, err error) {
+	if g.dimension == statTimeHour {
+		t, err := time.Parse(apiHourLayout, v)
+		if err != nil {
+			return "", "", fmt.Errorf("report row has %s %q, not YYYY-MM-DD HH:MM:SS", g.dimension, v)
+		}
+		return t.Format(hourLayout), t.Format(dateLayout), nil
+	}
+	day, _, _ = strings.Cut(v, " ")
+	if _, err := time.Parse(dateLayout, day); err != nil {
+		return "", "", fmt.Errorf("report row has %s %q, not YYYY-MM-DD", g.dimension, v)
+	}
+	return day, day, nil
+}
+
+// reportState is the STREAM state of a report stream. Its windows are whole
+// days for every time dimension, so it keeps the last day read.
 type reportState struct {
 	Advertisers map[string]advertiserState `json:"advertisers"`
 }
@@ -73,7 +95,7 @@ func reportRange(cfg Config, saved advertiserState, lastDay time.Time) (since, u
 }
 
 // readReport reads a report stream one advertiser at a time, in ascending
-// windows of up to windowDays days, up to tomorrow (UTC): a report day is a
+// windows of up to d.grain.windowDays days, up to tomorrow (UTC): a report day is a
 // day of the advertiser's time zone, which can be ahead of UTC. A window
 // refused with code 40067 on its first page is halved; on a later page, whose
 // earlier rows are already emitted, it fails the stream. An incremental read
@@ -98,7 +120,7 @@ func (s Source) readReport(ctx context.Context, c *apiClient, cfg Config, d stre
 		if err != nil {
 			return synclet.ConfigError(fmt.Errorf("%s: advertiser %s: %w", d.name, adv, err))
 		}
-		days := windowDays
+		days := d.grain.windowDays
 		for start := since; !start.After(until); {
 			end := minTime(start.AddDate(0, 0, days-1), until)
 			first, last := start.Format(dateLayout), end.Format(dateLayout)
@@ -158,19 +180,24 @@ func readWindow(ctx context.Context, c *apiClient, d streamDef, adv, filtering, 
 	}
 	return c.list(ctx, "report/integrated/get/", q, func(row map[string]any) error {
 		rec := reportRecord(d, adv, row)
-		day, ok := rec[cursorField].(string)
-		switch {
-		case !ok || day == "":
-			return fmt.Errorf("report row has no %s", cursorField)
-		case day < first || day > last:
-			return fmt.Errorf("report row of day %s is outside the requested window", day)
+		raw, ok := rec[d.grain.dimension].(string)
+		if !ok || raw == "" {
+			return fmt.Errorf("report row has no %s", d.grain.dimension)
 		}
+		value, day, err := d.grain.parse(raw)
+		if err != nil {
+			return err
+		}
+		if day < first || day > last {
+			return fmt.Errorf("report row of %s %s is outside the requested window", d.grain.unit, value)
+		}
+		rec[d.grain.dimension] = value
 		return fn(rec)
 	})
 }
 
 // reportRecord flattens the dimensions and metrics of one report row into a
-// record of d, with advertiser_id and stat_time_day as YYYY-MM-DD.
+// record of d with advertiser_id; the time stays as the API sent it.
 func reportRecord(d streamDef, adv string, row map[string]any) map[string]any {
 	flat := map[string]any{"advertiser_id": adv}
 	for _, part := range []string{"metrics", "dimensions"} {
@@ -179,10 +206,6 @@ func reportRecord(d streamDef, adv string, row map[string]any) map[string]any {
 				flat[k] = v
 			}
 		}
-	}
-	if day, ok := flat[cursorField].(string); ok {
-		day, _, _ = strings.Cut(day, " ")
-		flat[cursorField] = day
 	}
 	return record(d.fields, flat)
 }

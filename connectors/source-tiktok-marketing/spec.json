@@ -1,7 +1,7 @@
 {
   "changelogUrl": "",
   "connectionSpecification": {
-    "description": "Reads TikTok advertisers, campaigns, ad groups, ads and daily BASIC reports, also by country, from the TikTok Business API.",
+    "description": "Reads TikTok advertisers, campaigns, ad groups, ads, daily BASIC reports, also by country, and an hourly ad report from the TikTok Business API.",
     "properties": {
       "access_token": {
         "airbyte_secret": true,
