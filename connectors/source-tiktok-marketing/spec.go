@@ -60,7 +60,7 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 				},
 				"include_deleted": {
 					Title:        "Include Deleted",
-					Description:  "Read deleted campaigns, ad groups and ads and their report rows.",
+					Description:  "Read deleted campaigns, ad groups and ads, and the ad group and campaign report rows of deleted objects. Ad-level reports leave deleted ads out.",
 					PropertyType: typed(booleanType), Default: true, Order: order(5),
 				},
 			}},

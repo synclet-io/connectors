@@ -4,7 +4,8 @@
 [synclet-go-sdk](https://github.com/synclet-io/synclet-go-sdk). Reads TikTok advertisers, their
 campaigns, ad groups and ads, daily BASIC reports at ad, ad group, campaign and advertiser level and
 at ad level by country, and an hourly BASIC report at ad level, the reports incrementally. Deleted campaigns, ad groups
-and ads are read too unless `include_deleted` is `false`.
+and ads are read too unless `include_deleted` is `false`; the ad-level reports leave deleted ads out
+(Deleted objects).
 
 ```bash
 task test CONNECTOR=source-tiktok-marketing     # no network, no credentials
@@ -23,7 +24,7 @@ Requests go to `https://business-api.tiktok.com/open_api/v1.3/`.
 | `start_date` | yes | First day of the report streams, `YYYY-MM-DD` |
 | `end_date` | no | Last day of the report streams; empty reads up to tomorrow (UTC) |
 | `lookback_days` | no | Days, 0 to 30, before the saved day an incremental report read starts again (default 3) |
-| `include_deleted` | no | Read deleted campaigns, ad groups and ads and their report rows (default `true`) |
+| `include_deleted` | no | Read deleted campaigns, ad groups and ads, and the ad group and campaign report rows of deleted objects (default `true`) |
 
 ```json
 {"access_token": "<token>", "advertiser_ids": ["<advertiser id>"], "start_date": "2026-01-01"}
@@ -76,10 +77,16 @@ fails the stream with the stream, advertiser, range and time.
 
 A synchronous report leaves out deleted campaigns, ad groups and ads unless its status filter says
 otherwise, and the get endpoints leave them out unless `secondary_status` does. With
-`include_deleted` (the default) the report streams send `filtering` with `ad_status`,
-`adgroup_status` or `campaign_status` `IN ["STATUS_ALL"]` for their level (the advertiser level has no
-such filter), and `campaigns`, `ad_groups` and `ads` send `filtering` with `secondary_status`
-`CAMPAIGN_STATUS_ALL`, `ADGROUP_STATUS_ALL` or `AD_STATUS_ALL`. With `false` neither is sent.
+`include_deleted` (the default) `ad_groups_report_daily` and `campaigns_report_daily` send `filtering`
+with `adgroup_status` or `campaign_status` `IN ["STATUS_ALL"]`, and `campaigns`, `ad_groups` and `ads`
+send `filtering` with `secondary_status` `CAMPAIGN_STATUS_ALL`, `ADGROUP_STATUS_ALL` or
+`AD_STATUS_ALL`. With `false` neither is sent.
+
+The ad-level reports (`ads_report_daily`, `ads_report_by_country_daily`, `ads_report_hourly`) send no
+status filter and leave deleted ads out: with a time dimension the API answers an `ad_status` filter
+other than `STATUS_NOT_DELETE` with no rows. A row of a deleted ad that a sync read before the ad was
+deleted stays in the destination; the spend of deleted ads is in the ad group, campaign and
+advertiser reports. The advertiser level has no status filter and includes every ad.
 
 Lists are paged 1000 at a time by `page` and `page_size` until `page_info.total_page`.
 

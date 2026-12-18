@@ -32,7 +32,7 @@
       },
       "include_deleted": {
         "default": true,
-        "description": "Read deleted campaigns, ad groups and ads and their report rows.",
+        "description": "Read deleted campaigns, ad groups and ads, and the ad group and campaign report rows of deleted objects. Ad-level reports leave deleted ads out.",
         "order": 5,
         "title": "Include Deleted",
         "type": "boolean"
