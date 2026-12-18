@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/synclet-io/connectors/compare/source-tiktok-marketing-v0.2.0...source-tiktok-marketing-v0.2.1) (2026-12-18)
+
+
+### Features
+
+* **source-tiktok-marketing:** ads_report_hourly ([a9754b2](https://github.com/synclet-io/connectors/commit/a9754b29f575d1aa354259039914fcb6bbbe3722))
+* **source-tiktok-marketing:** ads_report_hourly ([fe295e6](https://github.com/synclet-io/connectors/commit/fe295e64d0fdbe950f153921f59b7c0bb1fccd66))
+
 ## [0.2.0](https://github.com/synclet-io/connectors/compare/source-tiktok-marketing-v0.1.0...source-tiktok-marketing-v0.2.0) (2026-12-17)
 
 
