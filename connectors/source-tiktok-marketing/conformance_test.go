@@ -30,14 +30,19 @@ func TestConformance(t *testing.T) {
 		testkit.RunSourceSuite(t, src, testkit.SourceSuite{
 			Config: cfg, BrokenConfig: broken,
 			Catalog: configured(t, src, synclet.SyncModeIncremental, reports...),
-			// A read starts lookback_days before the saved stat_time_day,
-			// never before start_date.
-			Lookback: func(_ synclet.StreamDescriptor, cursor any) (any, error) {
-				d, err := parseDate("cursor", cursor.(string))
+			// A read starts lookback_days before the saved day, never before
+			// start_date: the start of that day for stat_time_hour.
+			Lookback: func(desc synclet.StreamDescriptor, cursor any) (any, error) {
+				v := cursor.(string)
+				d, err := parseDate("cursor", v[:min(len(v), len(dateLayout))])
 				if err != nil {
 					return nil, err
 				}
-				return max(d.AddDate(0, 0, -defaultLookbackDays).Format(dateLayout), testStartDate), nil
+				from := max(d.AddDate(0, 0, -defaultLookbackDays).Format(dateLayout), testStartDate)
+				if desc.Name == streamAdsReportHourly {
+					return from + "T00:00:00", nil
+				}
+				return from, nil
 			},
 		})
 	})

@@ -1,5 +1,6 @@
 // Command source-tiktok-marketing reads TikTok advertisers, their campaigns,
-// ad groups and ads, and daily BASIC reports from the TikTok Business API.
+// ad groups and ads, daily BASIC reports and an hourly ad report from the
+// TikTok Business API.
 package main
 
 import (

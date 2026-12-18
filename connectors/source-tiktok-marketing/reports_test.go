@@ -34,7 +34,7 @@ func reportStateMsg(stream, state string) json.RawMessage {
 func cursors(recs []map[string]any) []string {
 	var ds []string
 	for _, r := range recs {
-		ds = append(ds, r[cursorField].(string))
+		ds = append(ds, r[statTimeDay].(string))
 	}
 	slices.Sort(ds)
 	return slices.Compact(ds)
@@ -89,7 +89,7 @@ func TestReportIncremental(t *testing.T) {
 			"2026-09-30", "2026-10-07", "2026-10-10", "2026-10-16", "2026-10-17"}, cursors(recs))
 		var row map[string]any
 		for _, r := range recs {
-			if r["ad_id"] == "1820000000000001" && r[cursorField] == "2026-08-30" {
+			if r["ad_id"] == "1820000000000001" && r[statTimeDay] == "2026-08-30" {
 				row = r
 			}
 		}
@@ -112,7 +112,7 @@ func TestReportIncremental(t *testing.T) {
 		var daysA []string
 		for _, r := range records(t, out, streamCampaignsReportDaily) {
 			if r["advertiser_id"] == testAdvertiserA {
-				daysA = append(daysA, r[cursorField].(string))
+				daysA = append(daysA, r[statTimeDay].(string))
 			}
 		}
 		assert.Equal(t, []string{"2026-10-07", "2026-10-10", "2026-10-16", "2026-10-17"}, daysA)
@@ -197,6 +197,10 @@ func TestReportRowOutsideWindow(t *testing.T) {
 			name: "row without a day", file: "report/invalid/no_day",
 			err: "ads_report_daily: advertiser 1000000001 2026-08-01..2026-08-30: report row has no stat_time_day",
 		},
+		{
+			name: "day in another format", file: "report/invalid/day_malformed",
+			err: `ads_report_daily: advertiser 1000000001 2026-08-01..2026-08-30: report row has stat_time_day "2026/08/01", not YYYY-MM-DD`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -219,6 +223,7 @@ func TestReportDeletedFilter(t *testing.T) {
 	}{
 		{stream: streamAdsReportDaily, filtering: statusFilter("ad_status")},
 		{stream: streamAdsReportByCountry, filtering: statusFilter("ad_status")},
+		{stream: streamAdsReportHourly, filtering: statusFilter("ad_status")},
 		{stream: streamAdGroupsReportDaily, filtering: statusFilter("adgroup_status")},
 		{stream: streamCampaignsReportDaily, filtering: statusFilter("campaign_status")},
 		{stream: streamAdvertisersReportDaily},
@@ -280,8 +285,75 @@ func TestReportByCountry(t *testing.T) {
 		"spend": 8.0, "impressions": 800.0, "clicks": 16.0, "ctr": 2.0, "cpc": 0.5, "cpm": 10.0,
 		"reach": 640.0, "frequency": 1.25, "conversion": 0.0, "cost_per_conversion": nil, "conversion_rate": 0.0,
 	}, recs[1])
-	assert.Equal(t, "2026-10-19", recs[5][cursorField], "the day after today (UTC) is read")
+	assert.Equal(t, "2026-10-19", recs[5][statTimeDay], "the day after today (UTC) is read")
 	states := out.States()
 	require.NotEmpty(t, states)
 	assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-19"}}}`, string(states[len(states)-1].Stream.StreamState))
+}
+
+func TestReportHourly(t *testing.T) {
+	t.Run("one day per request from the saved day minus the lookback, saving each day", func(t *testing.T) {
+		srv, h := fixtureServer(t, nil)
+		src, _ := testSource(srv)
+		state := reportStateMsg(streamAdsReportHourly, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-17"}}}`)
+		out := runRead(t, src, testConfig(t, onlyAdvertiserA), configured(t, src, synclet.SyncModeIncremental, streamAdsReportHourly), state)
+		require.NoError(t, out.Err)
+		assert.Equal(t, []string{
+			"2026-10-14..2026-10-14", "2026-10-15..2026-10-15", "2026-10-16..2026-10-16",
+			"2026-10-17..2026-10-17", "2026-10-18..2026-10-18", "2026-10-19..2026-10-19",
+		}, windows(h, testAdvertiserA))
+		req := h.of(reportPath)[0].query
+		assert.Equal(t, "AUCTION_AD", req.Get("data_level"))
+		assert.JSONEq(t, `["ad_id","stat_time_hour"]`, req.Get("dimensions"))
+
+		recs := records(t, out, streamAdsReportHourly)
+		var hours []string
+		for _, r := range recs {
+			hours = append(hours, r[statTimeHour].(string))
+		}
+		assert.Equal(t, []string{"2026-10-17T09:00:00", "2026-10-17T10:00:00", "2026-10-18T00:00:00", "2026-10-18T23:00:00",
+			"2026-10-19T01:00:00"}, hours, "a time without a zone, the hours of tomorrow (UTC) included")
+		assert.Equal(t, map[string]any{
+			"advertiser_id": testAdvertiserA, "ad_id": "1820000000000001", "stat_time_hour": "2026-10-18T23:00:00",
+			"spend": 5.0, "impressions": 500.0, "clicks": 10.0, "ctr": 2.0, "cpc": 0.5, "cpm": 10.0,
+			"reach": 400.0, "frequency": 1.25, "conversion": 1.0, "cost_per_conversion": 5.0, "conversion_rate": 10.0,
+		}, recs[3])
+
+		states := out.States()
+		require.Len(t, states, 6, "one state per day")
+		assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-14"}}}`, string(states[0].Stream.StreamState))
+		assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"2026-10-19"}}}`, string(states[5].Stream.StreamState))
+	})
+
+	t.Run("40067 fails the stream without splitting the day", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{reportPath: {{file: "errors/40067"}}})
+		src, _ := testSource(srv)
+		out := runRead(t, src, testConfig(t, onlyAdvertiserA), configured(t, src, synclet.SyncModeIncremental, streamAdsReportHourly), nil)
+		require.EqualError(t, out.Err, "ads_report_hourly: advertiser 1000000001 2026-08-01..2026-08-01: "+
+			"tiktok report/integrated/get/: code 40067: The date range of the report is too long.")
+		assert.Len(t, h.of(reportPath), 1)
+	})
+
+	tests := []struct {
+		name, file, err string
+	}{
+		{
+			name: "hour of another day", file: "report/invalid/hour_outside_window",
+			err: "ads_report_hourly: advertiser 1000000001 2026-08-01..2026-08-01: report row of hour 2026-07-31T10:00:00 is outside the requested window",
+		},
+		{
+			name: "hour without a time", file: "report/invalid/hour_without_time",
+			err: `ads_report_hourly: advertiser 1000000001 2026-08-01..2026-08-01: report row has stat_time_hour "2026-08-01", not YYYY-MM-DD HH:MM:SS`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, _ := fixtureServer(t, map[string][]fixture{reportPath: {{file: tt.file}}})
+			src, _ := testSource(srv)
+			out := runRead(t, src, testConfig(t, onlyAdvertiserA), configured(t, src, synclet.SyncModeIncremental, streamAdsReportHourly), nil)
+			require.EqualError(t, out.Err, tt.err)
+			assert.Empty(t, records(t, out, streamAdsReportHourly))
+			assert.Empty(t, out.States())
+		})
+	}
 }

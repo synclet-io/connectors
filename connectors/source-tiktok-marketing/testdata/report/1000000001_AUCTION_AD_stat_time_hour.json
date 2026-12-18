@@ -1,0 +1,116 @@
+[
+  {
+    "dimensions": {
+      "ad_id": "1820000000000001",
+      "stat_time_hour": "2026-08-01 09:00:00"
+    },
+    "metrics": {
+      "spend": "2.00",
+      "impressions": "200",
+      "clicks": "4",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "160",
+      "frequency": "1.25",
+      "conversion": "0",
+      "cost_per_conversion": "-",
+      "conversion_rate": "0.00"
+    }
+  },
+  {
+    "dimensions": {
+      "ad_id": "1820000000000001",
+      "stat_time_hour": "2026-10-17 09:00:00"
+    },
+    "metrics": {
+      "spend": "3.00",
+      "impressions": "300",
+      "clicks": "6",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "240",
+      "frequency": "1.25",
+      "conversion": "1",
+      "cost_per_conversion": "3.00",
+      "conversion_rate": "16.67"
+    }
+  },
+  {
+    "dimensions": {
+      "ad_id": "1820000000000002",
+      "stat_time_hour": "2026-10-17 10:00:00"
+    },
+    "metrics": {
+      "spend": "4.00",
+      "impressions": "400",
+      "clicks": "8",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "320",
+      "frequency": "1.25",
+      "conversion": "0",
+      "cost_per_conversion": "-",
+      "conversion_rate": "0.00"
+    }
+  },
+  {
+    "dimensions": {
+      "ad_id": "1820000000000001",
+      "stat_time_hour": "2026-10-18 00:00:00"
+    },
+    "metrics": {
+      "spend": "1.00",
+      "impressions": "100",
+      "clicks": "2",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "80",
+      "frequency": "1.25",
+      "conversion": "0",
+      "cost_per_conversion": "-",
+      "conversion_rate": "0.00"
+    }
+  },
+  {
+    "dimensions": {
+      "ad_id": "1820000000000001",
+      "stat_time_hour": "2026-10-18 23:00:00"
+    },
+    "metrics": {
+      "spend": "5.00",
+      "impressions": "500",
+      "clicks": "10",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "400",
+      "frequency": "1.25",
+      "conversion": "1",
+      "cost_per_conversion": "5.00",
+      "conversion_rate": "10.00"
+    }
+  },
+  {
+    "dimensions": {
+      "ad_id": "1820000000000001",
+      "stat_time_hour": "2026-10-19 01:00:00"
+    },
+    "metrics": {
+      "spend": "2.00",
+      "impressions": "200",
+      "clicks": "4",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "160",
+      "frequency": "1.25",
+      "conversion": "0",
+      "cost_per_conversion": "-",
+      "conversion_rate": "0.00"
+    }
+  }
+]

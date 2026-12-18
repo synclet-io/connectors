@@ -28,7 +28,7 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 		},
 		ConnectionSpecification: synclet.ConnectionSpecification{
 			Title:       "TikTok Marketing Source Spec",
-			Description: "Reads TikTok advertisers, campaigns, ad groups, ads and daily BASIC reports, also by country, from the TikTok Business API.",
+			Description: "Reads TikTok advertisers, campaigns, ad groups, ads, daily BASIC reports, also by country, and an hourly ad report from the TikTok Business API.",
 			Type:        "object",
 			Required:    []synclet.PropertyName{"access_token", "advertiser_ids", "start_date"},
 			Properties: synclet.Properties{Properties: map[synclet.PropertyName]synclet.PropertySpec{

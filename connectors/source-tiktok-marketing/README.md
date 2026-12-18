@@ -2,8 +2,8 @@
 
 [TikTok Business API](https://business-api.tiktok.com/portal/docs) source built on
 [synclet-go-sdk](https://github.com/synclet-io/synclet-go-sdk). Reads TikTok advertisers, their
-campaigns, ad groups and ads, and daily BASIC reports at ad, ad group, campaign and advertiser level
-and at ad level by country, the reports incrementally by `stat_time_day`. Deleted campaigns, ad groups
+campaigns, ad groups and ads, daily BASIC reports at ad, ad group, campaign and advertiser level and
+at ad level by country, and an hourly BASIC report at ad level, the reports incrementally. Deleted campaigns, ad groups
 and ads are read too unless `include_deleted` is `false`.
 
 ```bash
@@ -22,7 +22,7 @@ Requests go to `https://business-api.tiktok.com/open_api/v1.3/`.
 | `advertiser_ids` | yes | Advertisers to read, as digits; each must be authorised for the token |
 | `start_date` | yes | First day of the report streams, `YYYY-MM-DD` |
 | `end_date` | no | Last day of the report streams; empty reads up to tomorrow (UTC) |
-| `lookback_days` | no | Days, 0 to 30, before the saved `stat_time_day` an incremental read starts again (default 3) |
+| `lookback_days` | no | Days, 0 to 30, before the saved day an incremental report read starts again (default 3) |
 | `include_deleted` | no | Read deleted campaigns, ad groups and ads and their report rows (default `true`) |
 
 ```json
@@ -52,6 +52,7 @@ Every stream is in the namespace `tiktok_marketing`. Advertisers are read one af
 | `ads` | `ad/get/` | full refresh | `ad_id` |
 | `ads_report_daily` | `report/integrated/get/`, `data_level=AUCTION_AD` | full refresh, incremental | `ad_id`, `stat_time_day` |
 | `ads_report_by_country_daily` | same, `AUCTION_AD` by `country_code` | full refresh, incremental | `ad_id`, `country_code`, `stat_time_day` |
+| `ads_report_hourly` | same, `AUCTION_AD` by `stat_time_hour` | full refresh, incremental | `ad_id`, `stat_time_hour` |
 | `ad_groups_report_daily` | same, `AUCTION_ADGROUP` | full refresh, incremental | `adgroup_id`, `stat_time_day` |
 | `campaigns_report_daily` | same, `AUCTION_CAMPAIGN` | full refresh, incremental | `campaign_id`, `stat_time_day` |
 | `advertisers_report_daily` | same, `AUCTION_ADVERTISER` | full refresh, incremental | `advertiser_id`, `stat_time_day` |
@@ -62,14 +63,14 @@ list of `{key, value}` the API sends. They read everything on each sync and have
 `advertisers` stream emits `industry_id`; the API deprecates `industry`.
 
 The report streams request `report_type=BASIC` with the dimensions `[<level id>, "stat_time_day"]`
-and the metrics `spend`, `impressions`, `clicks`, `ctr`, `cpc`, `cpm`, `reach`, `frequency`,
+(`"stat_time_hour"` for `ads_report_hourly`) and the metrics `spend`, `impressions`, `clicks`, `ctr`, `cpc`, `cpm`, `reach`, `frequency`,
 `conversion`, `cost_per_conversion` and `conversion_rate`. `ads_report_by_country_daily` adds the
 dimension `country_code` and the attribute metrics `campaign_id`, `campaign_name`, `adgroup_id`,
 `adgroup_name` and `ad_name`. A record carries `advertiser_id`, the level id, `country_code` as the
-API sends it (`None` where TikTok did not determine the country), `stat_time_day` as `YYYY-MM-DD`,
-the attributes as strings and the metrics as numbers; a metric the API sends as `-` is null. A row
-without `stat_time_day` or outside the requested range fails the stream with the stream,
-advertiser, range and day.
+API sends it (`None` where TikTok did not determine the country), `stat_time_day` as `YYYY-MM-DD`
+or `stat_time_hour`, the attributes as strings and the metrics as numbers; a metric the API sends as
+`-` is null. A row without its time, with a time in another format or outside the requested range
+fails the stream with the stream, advertiser, range and time.
 
 ## Deleted objects
 
@@ -84,20 +85,27 @@ Lists are paged 1000 at a time by `page` and `page_size` until `page_info.total_
 
 ## Report windows
 
-A report stream reads each advertiser in ascending windows of 30 days. When the API refuses a window
-with code 40067 (date range too long), the window is halved (30, 15, 7, 3, 1 days) and stays at that
-size for the rest of that advertiser; 40067 on a one-day window fails the stream, and so does 40067 on
-a later page of a window, whose earlier rows are already emitted.
+A daily report stream reads each advertiser in ascending windows of 30 days. When the API refuses a
+window with code 40067 (date range too long), the window is halved (30, 15, 7, 3, 1 days) and stays at
+that size for the rest of that advertiser; 40067 on a one-day window fails the stream, and so does
+40067 on a later page of a window, whose earlier rows are already emitted.
+
+`ads_report_hourly` reads one day per request, the longest range the API allows with
+`stat_time_hour`, so it sends one request per advertiser and day from `start_date` on; 40067 fails the
+stream. A record's `stat_time_hour` is the start of the hour in the advertiser's time zone, as
+`YYYY-MM-DDTHH:MM:SS` without a zone (`airbyte_type` `timestamp_without_timezone`), and its day must
+be the requested day.
 
 ## Incremental sync
 
-The report streams use the source-defined cursor `stat_time_day` and keep one entry per advertiser:
+The report streams use the source-defined cursor `stat_time_day` (`stat_time_hour` for
+`ads_report_hourly`) and keep one entry per advertiser, the last day read:
 
 ```json
 {"advertisers": {"<advertiser id>": {"stat_time_day": "2026-10-17"}}}
 ```
 
-A read of an advertiser requests from its saved `stat_time_day` minus `lookback_days`, never before
+A read of an advertiser requests from its saved day minus `lookback_days`, never before
 `start_date` (or from `start_date` without a saved entry), up to `end_date` or tomorrow (UTC), and
 saves the state after each window with that window's last day. A report day is a day of the
 advertiser's time zone, which can be ahead of UTC, so tomorrow (UTC) covers the current day of every
