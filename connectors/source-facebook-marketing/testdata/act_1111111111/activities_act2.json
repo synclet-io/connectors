@@ -1,0 +1,38 @@
+{
+  "data": [
+    {
+      "actor_id": "100000000000001",
+      "actor_name": "Example User",
+      "application_id": "200000000000001",
+      "application_name": "Example App",
+      "date_time_in_timezone": "10/15/2026 at 1:00 AM",
+      "event_time": "2026-10-15T08:00:00+0000",
+      "event_type": "update_ad_run_status",
+      "extra_data": "{\"old_value\":\"Active\",\"new_value\":\"Paused\"}",
+      "object_id": "650001",
+      "object_name": "Ad 1",
+      "object_type": "",
+      "translated_event_type": "Ad status updated"
+    },
+    {
+      "actor_id": "100000000000001",
+      "actor_name": "Example User",
+      "application_id": "200000000000001",
+      "application_name": "Example App",
+      "date_time_in_timezone": "10/13/2026 at 4:00 PM",
+      "event_time": "2026-10-13T23:00:00+0000",
+      "event_type": "create_ad",
+      "extra_data": "{}",
+      "object_id": "650002",
+      "object_name": "Ad 2",
+      "object_type": "",
+      "translated_event_type": "Ad created"
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "act2",
+      "after": "act3"
+    }
+  }
+}

@@ -27,6 +27,7 @@ const (
 	streamAdSets              = "adsets"
 	streamAds                 = "ads"
 	streamAdCreatives         = "ad_creatives"
+	streamActivities          = "activities"
 )
 
 type streamKind int
@@ -36,6 +37,7 @@ const (
 	kindAdAccounts
 	kindEdge
 	kindBusinessCredits
+	kindActivities
 )
 
 // field is one top-level field of a stream's schema.
@@ -72,7 +74,15 @@ type streamDef struct {
 	edge string
 }
 
-func (d streamDef) incremental() bool { return d.kind == kindInsights }
+func (d streamDef) incremental() bool { return d.kind == kindInsights || d.kind == kindActivities }
+
+// cursorField is the source-defined cursor of an incremental stream.
+func (d streamDef) cursorField() string {
+	if d.kind == kindActivities {
+		return "event_time"
+	}
+	return "date_start"
+}
 
 // requestFields returns the fields a request asks the API for: every schema
 // field but the breakdowns and date_start, which the API adds on its own, and
@@ -118,7 +128,7 @@ func (d streamDef) stream() synclet.Stream {
 	if d.incremental() {
 		s.SupportedSyncModes = append(s.SupportedSyncModes, synclet.SyncModeIncremental)
 		s.SourceDefinedCursor = true
-		s.DefaultCursorField = []string{"date_start"}
+		s.DefaultCursorField = []string{d.cursorField()}
 	}
 	return s
 }
@@ -343,6 +353,7 @@ var streamDefs = []streamDef{
 		}),
 	edge(streamAdCreatives, "adcreatives",
 		fields(synclet.String, "id", "account_id", "name", "title", "body", "object_type", "thumbnail_url")),
+	{name: streamActivities, kind: kindActivities, fields: activityFields, pk: []string{"account_id", "event_key"}},
 }
 
 func streamByName(name string) (streamDef, bool) {
