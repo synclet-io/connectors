@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.2...source-facebook-marketing-v0.2.3) (2026-12-21)
+
+
+### Features
+
+* **source-facebook-marketing:** activities stream ([#88](https://github.com/synclet-io/connectors/issues/88)) ([caa41cc](https://github.com/synclet-io/connectors/commit/caa41ccea28413d38533b2a06f2a80f08d4cb87b))
+
 ## [0.2.2](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.1...source-facebook-marketing-v0.2.2) (2026-12-21)
 
 
