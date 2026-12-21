@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,15 +17,71 @@ const graphTimeLayout = "2006-01-02T15:04:05-0700"
 
 // record returns the schema fields of obj converted to their schema types.
 // The Graph API sends numbers as strings; they become JSON numbers. A field
-// that is missing, null or not convertible is left out.
-func record(fs []field, obj map[string]any) map[string]any {
+// that is missing, null, not set (one of its none values) or not convertible
+// is left out. currency is the account currency of the amounts in the
+// smallest currency unit, whose <name>_amount it computes; empty leaves
+// them out.
+func record(fs []field, obj map[string]any, currency string) map[string]any {
 	rec := make(map[string]any, len(fs))
 	for _, f := range fs {
-		if v, ok := convert(f, obj[f.name]); ok {
-			rec[f.name] = v
+		if f.derived {
+			continue
+		}
+		v := lookup(obj, f)
+		if s, ok := numberText(v); ok && slices.Contains(f.none, s) {
+			continue
+		}
+		v, ok := convert(f, v)
+		if !ok {
+			continue
+		}
+		rec[f.name] = v
+		if f.minor && currency != "" {
+			if a, ok := minorToAmount(v.(json.Number), currency); ok {
+				rec[f.name+"_amount"] = a
+			}
 		}
 	}
 	return rec
+}
+
+// lookup returns the value of f in obj, following f.path into linked objects.
+func lookup(obj map[string]any, f field) any {
+	path := f.path
+	if len(path) == 0 {
+		path = []string{f.name}
+	}
+	var v any = obj
+	for _, k := range path {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		v = m[k]
+	}
+	return v
+}
+
+// wholeUnitCurrencies are the currencies Meta counts in whole units (offset
+// 1); every other currency is counted in hundredths (offset 100). See
+// https://developers.facebook.com/docs/marketing-api/currencies.
+var wholeUnitCurrencies = []string{"CLP", "COP", "CRC", "HUF", "ISK", "IDR", "JPY", "KRW", "PYG", "TWD", "VND"}
+
+// minorToAmount turns an amount in the smallest unit of currency into a
+// decimal amount, such as 12345 USD cents into 123.45.
+func minorToAmount(minor json.Number, currency string) (json.Number, bool) {
+	n, err := strconv.ParseInt(minor.String(), 10, 64)
+	if err != nil {
+		return "", false
+	}
+	if slices.Contains(wholeUnitCurrencies, strings.ToUpper(currency)) {
+		return json.Number(strconv.FormatInt(n, 10)), true
+	}
+	sign := ""
+	if n < 0 {
+		sign, n = "-", -n
+	}
+	return json.Number(fmt.Sprintf("%s%d.%02d", sign, n/100, n%100)), true
 }
 
 func convert(f field, v any) (any, bool) {
@@ -65,6 +123,9 @@ func convert(f field, v any) (any, bool) {
 	case synclet.Array:
 		a, ok := v.([]any)
 		return a, ok
+	case synclet.Object:
+		m, ok := v.(map[string]any)
+		return m, ok
 	case boolean:
 		b, ok := v.(bool)
 		return b, ok

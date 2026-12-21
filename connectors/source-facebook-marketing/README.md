@@ -96,16 +96,41 @@ of each, are read one after another.
 
 The ad-level insights streams carry ids and names of the campaign, ad set and ad, `spend`, `clicks`,
 `unique_clicks`, `impressions`, `inline_link_clicks`, `unique_inline_link_clicks`, and the action
-arrays `actions`, `cost_per_thruplay`, `unique_outbound_clicks` and the video watch actions.
-`account_spend_daily` carries `account_id`, `account_currency`, `date_start` and `spend`.
+arrays `actions`, `cost_per_thruplay`, `unique_outbound_clicks` and the video watch actions; all
+but `ad_insights_hourly` also carry `reach`, which Meta does not compute with hourly breakdowns (it
+sends 0). `account_spend_daily` carries `account_id`, `account_currency`, `date_start` and `spend`.
+
+The entity streams carry, besides ids, names, `created_time` and `updated_time`:
+
+| Stream | Fields |
+|---|---|
+| `ad_accounts` | `currency`, `timezone_name`, `timezone_offset_hours_utc`, `account_status`, `disable_reason`, `business_id`, `business_name` (from `business{id,name}`), and the amounts `spend_cap`, `amount_spent`, `balance` |
+| `campaigns` | `status`, `effective_status`, `objective`, `bid_strategy`, `start_time`, `stop_time`, and the amounts `daily_budget`, `lifetime_budget`, `budget_remaining`, `spend_cap` |
+| `adsets` | `campaign_id`, `status`, `effective_status`, `bid_strategy`, `start_time`, `end_time`, and the amounts `daily_budget`, `lifetime_budget`, `budget_remaining` |
+| `ads` | `campaign_id`, `adset_id`, `status`, `effective_status`, `creative_id` (from `creative{id}`), `ad_review_feedback` (object), `issues_info` (array) |
+| `ad_creatives` | `title`, `body`, `object_type`, `thumbnail_url` |
+
+Meta sends these amounts in the smallest unit of the account currency, such as cents for USD; each
+is emitted as Meta sends it and again as `<name>_amount`, a decimal number in the account currency
+(CLP, COP, CRC, HUF, ISK, IDR, JPY, KRW, PYG, TWD and VND have no smaller unit). `campaigns` and
+`adsets` read the account currency with `act_<id>?fields=currency`. A budget or spend cap that is not
+set is null, not 0: Meta sends `0` for the budget of the other level (campaign or ad set) and for an
+account without a spend cap, and `922337203685478` for a campaign whose spend cap was removed.
+`budget_remaining`, `amount_spent` and `balance` keep 0.
 
 Numbers the API sends as strings are emitted as JSON numbers, and Graph times
 (`2026-10-01T08:30:00+0000`) as RFC 3339. `business_extended_credits` flattens each amount
 (`balance`, `credit_available`, `online_max_balance`, `max_balance`, `allocated_amount`) into
 `<name>_amount` (a number; `1,234.50`, `1.234,50`, `1234,50` and `1 234,50` are all read), `<name>_currency`,
 `<name>_amount_in_hundredths` and `<name>_offsetted_amount`; `date_created` is the time of the read.
-Lists are paged 500 at a time by `paging.cursors.after`. The entity streams read everything on each
-sync: filtering by `updated_time` would miss deleted objects.
+Lists are paged 500 at a time by `paging.cursors.after`. When Meta answers a page with code 1
+`Please reduce the amount of data you're asking for, then retry your request`, the page is asked for
+again with half as many objects, down to one, and the smaller size is kept for the rest of the list;
+each halving is logged as a warning.
+
+The entity streams read everything on each sync. `campaigns`, `adsets` and `ads` ask for every
+`effective_status` but `DELETED`: without the filter Meta leaves out `ARCHIVED`, and these edges cannot
+return deleted objects, so a deleted object keeps the last status read in an append-dedup table.
 
 Meta still changes insights for about 28 days, and breakdowns older than 13 months lose `reach` and
 `frequency`.
@@ -148,8 +173,8 @@ Meta reports rate limiting with Graph error codes 4, 17, 32, 613 and 80000-80014
 and sometimes 200, not 429. Such a response is retried up to 5 times after the longest wait the
 headers name: `estimated_time_to_regain_access` (minutes) in `X-Business-Use-Case-Usage` and
 `reset_time_duration` (seconds) in `X-Ad-Account-Usage`, at most an hour. Without them, and for 5xx
-responses, transient errors (codes 1, 2, 2637) and transport errors, the delay starts at 5 seconds and
-doubles. HTTP 429 without one of those codes and every other error fail at once; error 190 is
+responses, transient errors (codes 1, 2, 2637, but not the code 1 that asks for less data) and
+transport errors, the delay starts at 5 seconds and doubles. HTTP 429 without one of those codes and every other error fail at once; error 190 is
 reported as an invalid or expired access token.
 
 ## Differences from the earlier private connector
@@ -163,4 +188,5 @@ fields are kept (`TestCatalogParity` pins them). It differs in:
 - numeric strings are emitted as numbers, and only schema fields are emitted (no `date_stop`);
 - the token travels in the `Authorization` header;
 - state is saved after each account;
-- the streams `ad_accounts`, `campaigns`, `adsets`, `ads` and `ad_creatives` are added.
+- the streams `ad_accounts`, `campaigns`, `adsets`, `ads` and `ad_creatives` are added;
+- the ad-level insights streams but `ad_insights_hourly` add `reach`.

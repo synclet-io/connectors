@@ -3,7 +3,12 @@
   "account_id": "2222222222",
   "name": "Example Shop B",
   "account_status": 1,
-  "currency": "USD",
-  "timezone_name": "Etc/UTC",
-  "created_time": "2026-01-05T09:00:00+0000"
+  "currency": "JPY",
+  "timezone_name": "Asia/Tokyo",
+  "created_time": "2026-01-05T09:00:00+0000",
+  "spend_cap": "2000000",
+  "amount_spent": "98765",
+  "balance": "0",
+  "disable_reason": 0,
+  "timezone_offset_hours_utc": 9
 }

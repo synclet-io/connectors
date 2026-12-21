@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "Please reduce the amount of data you're asking for, then retry your request",
+    "type": "OAuthException",
+    "code": 1,
+    "fbtrace_id": "TRACE0007"
+  }
+}

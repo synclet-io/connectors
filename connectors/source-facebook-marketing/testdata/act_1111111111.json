@@ -5,5 +5,14 @@
   "account_status": 1,
   "currency": "USD",
   "timezone_name": "Etc/UTC",
-  "created_time": "2026-01-05T09:00:00+0000"
+  "created_time": "2026-01-05T09:00:00+0000",
+  "spend_cap": "0",
+  "amount_spent": "123456",
+  "balance": "5000",
+  "disable_reason": 0,
+  "business": {
+    "id": "3333333333",
+    "name": "Example Business"
+  },
+  "timezone_offset_hours_utc": 0
 }

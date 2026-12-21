@@ -74,6 +74,9 @@ func TestReadEntities(t *testing.T) {
 	assert.Equal(t, map[string]any{
 		"id": "act_" + testAccountA, "account_id": testAccountA, "name": "Example Shop A", "account_status": float64(1),
 		"currency": "USD", "timezone_name": "Etc/UTC", "created_time": "2026-01-05T09:00:00Z",
+		"amount_spent": float64(123456), "amount_spent_amount": 1234.56, "balance": float64(5000), "balance_amount": float64(50),
+		"disable_reason": float64(0), "business_id": testBusiness, "business_name": "Example Business",
+		"timezone_offset_hours_utc": float64(0),
 	}, accounts[0])
 
 	campaigns := records(t, out, streamCampaigns)

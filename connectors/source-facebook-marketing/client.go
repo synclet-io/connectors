@@ -52,6 +52,8 @@ type apiClient struct {
 	headers    []Header
 	retryDelay time.Duration
 	wait       func(ctx context.Context, d time.Duration) error
+	// log, when set, receives warnings of the client, such as a smaller page.
+	log func(msg string)
 }
 
 // apiClient returns a client that sends token to the Graph API of cfg.
@@ -211,12 +213,24 @@ func (c *apiClient) do(ctx context.Context, method, path string, params url.Valu
 	switch {
 	case ae.graph.Code == 190:
 		return synclet.ConfigError(fmt.Errorf("invalid or expired access token (%w)", ae))
+	case tooMuchData(ae):
+		// Repeating the same request fails the same way; list asks for a
+		// smaller page instead.
+		return ae
 	case isThrottleCode(ae.graph.Code):
 		return retryable{err: ae, wait: throttleWait(resp.Header)}
 	case transientCodes[ae.graph.Code], resp.StatusCode >= 500:
 		return retryable{err: ae}
 	}
 	return ae
+}
+
+// tooMuchData says whether err is Meta's "Please reduce the amount of data
+// you're asking for, then retry your request", code 1 like an unknown error.
+func tooMuchData(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && ae.graph.Code == 1 &&
+		strings.Contains(strings.ToLower(ae.graph.Message), "reduce the amount of data")
 }
 
 // throttleWait returns how long the usage headers of a throttled response ask
@@ -260,16 +274,28 @@ type listPage struct {
 }
 
 // list calls fn with every object of a list endpoint, following
-// paging.cursors.after while the response has a next page.
+// paging.cursors.after while the response has a next page. When Meta asks for
+// less data, the page is asked for again with half as many objects, and the
+// smaller size is kept for the pages after it.
 func (c *apiClient) list(ctx context.Context, path string, query url.Values, fn func(map[string]any) error) error {
 	q := url.Values{}
 	for k, v := range query {
 		q[k] = v
 	}
-	q.Set("limit", fmt.Sprint(pageLimit))
+	limit := pageLimit
 	for {
+		q.Set("limit", fmt.Sprint(limit))
 		var p listPage
-		if err := c.get(ctx, path, q, &p); err != nil {
+		err := c.get(ctx, path, q, &p)
+		if tooMuchData(err) && limit > 1 {
+			smaller := limit / 2
+			if c.log != nil {
+				c.log(fmt.Sprintf("GET %s: Meta asks for less data, page size %d is now %d", path, limit, smaller))
+			}
+			limit = smaller
+			continue
+		}
+		if err != nil {
 			return err
 		}
 		for _, obj := range p.Data {

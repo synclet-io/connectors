@@ -57,6 +57,10 @@
         "inline_link_clicks": {
           "type": "integer"
         },
+        "reach": {
+          "description": "People who saw the ad at least once.",
+          "type": "integer"
+        },
         "spend": {
           "type": "number"
         },
@@ -157,6 +161,10 @@
           "type": "integer"
         },
         "inline_link_clicks": {
+          "type": "integer"
+        },
+        "reach": {
+          "description": "People who saw the ad at least once.",
           "type": "integer"
         },
         "spend": {
@@ -267,6 +275,10 @@
         "inline_link_clicks": {
           "type": "integer"
         },
+        "reach": {
+          "description": "People who saw the ad at least once.",
+          "type": "integer"
+        },
         "spend": {
           "type": "number"
         },
@@ -367,6 +379,10 @@
           "type": "integer"
         },
         "inline_link_clicks": {
+          "type": "integer"
+        },
+        "reach": {
+          "description": "People who saw the ad at least once.",
           "type": "integer"
         },
         "spend": {
@@ -476,6 +492,10 @@
         },
         "publisher_platform": {
           "type": "string"
+        },
+        "reach": {
+          "description": "People who saw the ad at least once.",
+          "type": "integer"
         },
         "spend": {
           "type": "number"
