@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.4](https://github.com/synclet-io/connectors/compare/source-tiktok-marketing-v0.2.3...source-tiktok-marketing-v0.2.4) (2026-12-21)
+
+
+### Features
+
+* **source-tiktok-marketing:** include_deleted_ads_in_reports reads deleted ads in ad-level reports ([#87](https://github.com/synclet-io/connectors/issues/87)) ([5beae06](https://github.com/synclet-io/connectors/commit/5beae06bb69f7e7e87fa40065b3a6c9d761ec624))
+
 ## [0.2.3](https://github.com/synclet-io/connectors/compare/source-tiktok-marketing-v0.2.2...source-tiktok-marketing-v0.2.3) (2026-12-21)
 
 

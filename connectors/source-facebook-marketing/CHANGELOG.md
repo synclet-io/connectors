@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.1...source-facebook-marketing-v0.2.2) (2026-12-21)
+
+
+### Features
+
+* **source-facebook-marketing:** budgets, spend caps, review feedback, reach ([#85](https://github.com/synclet-io/connectors/issues/85)) ([3d84e6e](https://github.com/synclet-io/connectors/commit/3d84e6e40a68f364ed78d64f1d30f4fe33bb04c8))
+
 ## [0.2.1](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.0...source-facebook-marketing-v0.2.1) (2026-12-02)
 
 
