@@ -360,7 +360,6 @@ func TestReportHourly(t *testing.T) {
 	}
 }
 
-
 func TestReportAudience(t *testing.T) {
 	tests := []struct {
 		stream, dimensions string
