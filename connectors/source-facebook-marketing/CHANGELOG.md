@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.4](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.3...source-facebook-marketing-v0.2.4) (2026-12-21)
+
+
+### Bug Fixes
+
+* **source-facebook-marketing:** read ad accounts without business_management ([#90](https://github.com/synclet-io/connectors/issues/90)) ([c06df3a](https://github.com/synclet-io/connectors/commit/c06df3adc756a7c438d812f0ba706e924717ce12))
+
 ## [0.2.3](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.2...source-facebook-marketing-v0.2.3) (2026-12-21)
 
 
