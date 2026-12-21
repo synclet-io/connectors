@@ -168,10 +168,10 @@ func reportFiltering(d streamDef, includeDeleted bool) (string, error) {
 func readWindow(ctx context.Context, c *apiClient, d streamDef, adv, filtering, first, last string, fn func(map[string]any) error) error {
 	q := url.Values{
 		"advertiser_id": {adv},
-		"report_type":   {"BASIC"},
+		"report_type":   {d.reportType},
 		"data_level":    {d.dataLevel},
 		"dimensions":    {jsonList(d.reportDimensions()...)},
-		"metrics":       {jsonList(slices.Concat(reportMetrics, d.attributes)...)},
+		"metrics":       {jsonList(slices.Concat(d.metrics, d.attributes)...)},
 		"start_date":    {first},
 		"end_date":      {last},
 	}

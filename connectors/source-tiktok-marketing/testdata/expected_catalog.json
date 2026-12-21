@@ -270,10 +270,64 @@
         "ad_id": {
           "type": "string"
         },
+        "ad_name": {
+          "type": "string"
+        },
+        "ad_text": {
+          "type": "string"
+        },
+        "adgroup_id": {
+          "type": "string"
+        },
+        "adgroup_name": {
+          "type": "string"
+        },
         "advertiser_id": {
           "type": "string"
         },
+        "app_install": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "average_video_play": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "average_video_play_per_user": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "campaign_id": {
+          "type": "string"
+        },
+        "campaign_name": {
+          "type": "string"
+        },
         "clicks": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "clicks_on_music_disc": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "comments": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "complete_payment": {
           "type": [
             "null",
             "number"
@@ -291,7 +345,67 @@
             "number"
           ]
         },
+        "cost_per_1000_reached": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_app_install": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_on_web_order": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_registration": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_sales_lead": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_secondary_goal_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_total_app_event_add_to_cart": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_total_sales_lead": {
           "type": [
             "null",
             "number"
@@ -309,7 +423,52 @@
             "number"
           ]
         },
+        "cta_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cta_purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "ctr": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "dpa_target_audience_type": {
+          "type": "string"
+        },
+        "engaged_view": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "engaged_view_15s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "engaged_view_through_conversions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "engagements": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "follows": {
           "type": [
             "null",
             "number"
@@ -327,7 +486,208 @@
             "number"
           ]
         },
+        "likes": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "mobile_app_id": {
+          "type": "string"
+        },
+        "on_web_order": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "on_web_order_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "onsite_on_web_cart": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "onsite_on_web_detail": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "onsite_shopping": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "page_content_view_events": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "paid_engaged_view": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "paid_engaged_view_15s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "paid_engagement_engaged_view": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "paid_engagement_engaged_view_15s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "placement_type": {
+          "type": "string"
+        },
+        "profile_visits": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "profile_visits_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "promotion_type": {
+          "type": "string"
+        },
+        "purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "purchase_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "reach": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_app_install": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_app_install_cost": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "registration": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "registration_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "sales_lead": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "sales_lead_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "secondary_goal_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "secondary_goal_result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "shares": {
           "type": [
             "null",
             "number"
@@ -342,6 +702,138 @@
         "stat_time_day": {
           "type": "string",
           "format": "date"
+        },
+        "total_app_event_add_to_cart": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_complete_payment_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_on_web_order_value": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_onsite_shopping_value": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_pageview": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_purchase_value": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_sales_lead_value": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_view_content": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "tt_app_id": {
+          "type": "string"
+        },
+        "tt_app_name": {
+          "type": "string"
+        },
+        "value_per_complete_payment": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "value_per_on_web_order": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_play_actions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p100": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p25": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p50": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p75": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_2s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_6s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "vta_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "vta_purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "web_event_add_to_cart": {
+          "type": [
+            "null",
+            "number"
+          ]
         }
       }
     },
@@ -373,6 +865,9 @@
         "ad_name": {
           "type": "string"
         },
+        "ad_text": {
+          "type": "string"
+        },
         "adgroup_id": {
           "type": "string"
         },
@@ -382,6 +877,24 @@
         "advertiser_id": {
           "type": "string"
         },
+        "app_install": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "average_video_play": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "average_video_play_per_user": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "campaign_id": {
           "type": "string"
         },
@@ -389,6 +902,24 @@
           "type": "string"
         },
         "clicks": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "clicks_on_music_disc": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "comments": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "complete_payment": {
           "type": [
             "null",
             "number"
@@ -406,7 +937,55 @@
             "number"
           ]
         },
+        "cost_per_1000_reached": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_app_install": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_registration": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_sales_lead": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_secondary_goal_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_total_app_event_add_to_cart": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_total_sales_lead": {
           "type": [
             "null",
             "number"
@@ -427,7 +1006,28 @@
             "number"
           ]
         },
+        "cta_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cta_purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "ctr": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "dpa_target_audience_type": {
+          "type": "string"
+        },
+        "follows": {
           "type": [
             "null",
             "number"
@@ -445,7 +1045,142 @@
             "number"
           ]
         },
+        "likes": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "mobile_app_id": {
+          "type": "string"
+        },
+        "onsite_shopping": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "placement_type": {
+          "type": "string"
+        },
+        "profile_visits": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "profile_visits_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "promotion_type": {
+          "type": "string"
+        },
         "reach": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_app_install": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_app_install_cost": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "registration": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "registration_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "sales_lead": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "sales_lead_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "secondary_goal_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "secondary_goal_result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "shares": {
           "type": [
             "null",
             "number"
@@ -460,6 +1195,102 @@
         "stat_time_day": {
           "type": "string",
           "format": "date"
+        },
+        "total_app_event_add_to_cart": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_complete_payment_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_onsite_shopping_value": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_pageview": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_purchase_value": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "tt_app_id": {
+          "type": "string"
+        },
+        "tt_app_name": {
+          "type": "string"
+        },
+        "value_per_complete_payment": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_play_actions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p100": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p25": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p50": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p75": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_2s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_6s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "vta_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "vta_purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
         }
       }
     },
@@ -485,10 +1316,64 @@
         "ad_id": {
           "type": "string"
         },
+        "ad_name": {
+          "type": "string"
+        },
+        "ad_text": {
+          "type": "string"
+        },
+        "adgroup_id": {
+          "type": "string"
+        },
+        "adgroup_name": {
+          "type": "string"
+        },
         "advertiser_id": {
           "type": "string"
         },
+        "app_install": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "average_video_play": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "average_video_play_per_user": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "campaign_id": {
+          "type": "string"
+        },
+        "campaign_name": {
+          "type": "string"
+        },
         "clicks": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "clicks_on_music_disc": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "comments": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "complete_payment": {
           "type": [
             "null",
             "number"
@@ -506,7 +1391,534 @@
             "number"
           ]
         },
+        "cost_per_1000_reached": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_app_install": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_registration": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_sales_lead": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_secondary_goal_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_total_app_event_add_to_cart": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_total_sales_lead": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cpc": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cpm": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cta_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cta_purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "ctr": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "dpa_target_audience_type": {
+          "type": "string"
+        },
+        "engaged_view": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "engaged_view_15s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "engaged_view_through_conversions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "engagements": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "follows": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "frequency": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "impressions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "likes": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "mobile_app_id": {
+          "type": "string"
+        },
+        "onsite_shopping": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "paid_engaged_view": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "paid_engaged_view_15s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "paid_engagement_engaged_view": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "paid_engagement_engaged_view_15s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "placement_type": {
+          "type": "string"
+        },
+        "profile_visits": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "profile_visits_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "promotion_type": {
+          "type": "string"
+        },
+        "purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "purchase_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "reach": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_app_install": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_app_install_cost": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "registration": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "registration_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "sales_lead": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "sales_lead_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "secondary_goal_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "secondary_goal_result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "shares": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "spend": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "stat_time_hour": {
+          "type": "string",
+          "format": "date-time",
+          "airbyte_type": "timestamp_without_timezone"
+        },
+        "total_app_event_add_to_cart": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_complete_payment_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_onsite_shopping_value": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_pageview": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "total_purchase_value": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "tt_app_id": {
+          "type": "string"
+        },
+        "tt_app_name": {
+          "type": "string"
+        },
+        "value_per_complete_payment": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_play_actions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p100": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p25": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p50": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p75": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_2s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_6s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "vta_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "vta_purchase": {
+          "type": [
+            "null",
+            "number"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ads_audience_report_daily",
+      "namespace": "tiktok_marketing",
+      "sync_modes": [
+        "full_refresh",
+        "incremental"
+      ],
+      "primary_key": [
+        [
+          "ad_id"
+        ],
+        [
+          "gender"
+        ],
+        [
+          "age"
+        ],
+        [
+          "stat_time_day"
+        ]
+      ],
+      "cursor": [
+        "stat_time_day"
+      ],
+      "properties": {
+        "ad_id": {
+          "type": "string"
+        },
+        "ad_name": {
+          "type": "string"
+        },
+        "ad_text": {
+          "type": "string"
+        },
+        "adgroup_id": {
+          "type": "string"
+        },
+        "adgroup_name": {
+          "type": "string"
+        },
+        "advertiser_id": {
+          "type": "string"
+        },
+        "age": {
+          "type": "string"
+        },
+        "average_video_play": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "average_video_play_per_user": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "campaign_id": {
+          "type": "string"
+        },
+        "campaign_name": {
+          "type": "string"
+        },
+        "clicks": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "clicks_on_music_disc": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "comments": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "conversion_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_1000_reached": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_result": {
           "type": [
             "null",
             "number"
@@ -530,6 +1942,304 @@
             "number"
           ]
         },
+        "dpa_target_audience_type": {
+          "type": "string"
+        },
+        "follows": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "frequency": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "gender": {
+          "type": "string"
+        },
+        "impressions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "likes": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "mobile_app_id": {
+          "type": "string"
+        },
+        "placement_type": {
+          "type": "string"
+        },
+        "profile_visits": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "promotion_type": {
+          "type": "string"
+        },
+        "reach": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "shares": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "spend": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "stat_time_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "tt_app_id": {
+          "type": "string"
+        },
+        "tt_app_name": {
+          "type": "string"
+        },
+        "video_play_actions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p100": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p25": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p50": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p75": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_2s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_6s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ads_audience_report_by_platform_daily",
+      "namespace": "tiktok_marketing",
+      "sync_modes": [
+        "full_refresh",
+        "incremental"
+      ],
+      "primary_key": [
+        [
+          "ad_id"
+        ],
+        [
+          "platform"
+        ],
+        [
+          "stat_time_day"
+        ]
+      ],
+      "cursor": [
+        "stat_time_day"
+      ],
+      "properties": {
+        "ad_id": {
+          "type": "string"
+        },
+        "ad_name": {
+          "type": "string"
+        },
+        "ad_text": {
+          "type": "string"
+        },
+        "adgroup_id": {
+          "type": "string"
+        },
+        "adgroup_name": {
+          "type": "string"
+        },
+        "advertiser_id": {
+          "type": "string"
+        },
+        "average_video_play": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "average_video_play_per_user": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "campaign_id": {
+          "type": "string"
+        },
+        "campaign_name": {
+          "type": "string"
+        },
+        "clicks": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "clicks_on_music_disc": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "comments": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "conversion_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_1000_reached": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cost_per_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cpc": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "cpm": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "ctr": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "dpa_target_audience_type": {
+          "type": "string"
+        },
+        "follows": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "frequency": {
           "type": [
             "null",
@@ -542,7 +2252,85 @@
             "number"
           ]
         },
+        "likes": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "mobile_app_id": {
+          "type": "string"
+        },
+        "placement_type": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "profile_visits": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "promotion_type": {
+          "type": "string"
+        },
         "reach": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_conversion_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_conversion": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_cost_per_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "real_time_result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "result_rate": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "shares": {
           "type": [
             "null",
             "number"
@@ -554,10 +2342,57 @@
             "number"
           ]
         },
-        "stat_time_hour": {
+        "stat_time_day": {
           "type": "string",
-          "format": "date-time",
-          "airbyte_type": "timestamp_without_timezone"
+          "format": "date"
+        },
+        "tt_app_id": {
+          "type": "string"
+        },
+        "tt_app_name": {
+          "type": "string"
+        },
+        "video_play_actions": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p100": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p25": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p50": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_views_p75": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_2s": {
+          "type": [
+            "null",
+            "number"
+          ]
+        },
+        "video_watched_6s": {
+          "type": [
+            "null",
+            "number"
+          ]
         }
       }
     },

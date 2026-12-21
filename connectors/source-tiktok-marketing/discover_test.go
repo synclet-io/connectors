@@ -50,12 +50,12 @@ func TestDiscover(t *testing.T) {
 		Streams []catalogStream `json:"streams"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &expected))
-	require.Len(t, expected.Streams, 10)
+	require.Len(t, expected.Streams, 12)
 
 	srv, h := fixtureServer(t, nil)
 	src, _ := testSource(srv)
 	streams := discoverStreams(t, src)
-	assert.Len(t, streams, 10)
+	assert.Len(t, streams, 12)
 	for _, want := range expected.Streams {
 		got, ok := streams[want.Name]
 		if !assert.True(t, ok, "stream %s is missing", want.Name) {

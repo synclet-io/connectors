@@ -1,0 +1,40 @@
+[
+  {
+    "dimensions": {
+      "ad_id": "1820000000000003",
+      "stat_time_day": "2026-09-15 00:00:00",
+      "gender": "FEMALE",
+      "age": "AGE_35_44"
+    },
+    "metrics": {
+      "campaign_id": "1800000000000002",
+      "campaign_name": "Example Campaign B",
+      "adgroup_id": "1810000000000002",
+      "adgroup_name": "Example Ad Group B",
+      "ad_name": "Example Ad B1",
+      "ad_text": "Example text B1",
+      "placement_type": "PLACEMENT_TYPE_NORMAL",
+      "promotion_type": "WEBSITE",
+      "tt_app_id": "0",
+      "tt_app_name": "-",
+      "mobile_app_id": "-",
+      "dpa_target_audience_type": "-",
+      "spend": "15.00",
+      "impressions": "1500",
+      "clicks": "30",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "1200",
+      "frequency": "1.25",
+      "conversion": "1",
+      "cost_per_conversion": "15.00",
+      "conversion_rate": "3.33",
+      "video_play_actions": "750",
+      "video_watched_2s": "375",
+      "likes": "15",
+      "real_time_result": "1",
+      "cost_per_1000_reached": "12.50"
+    }
+  }
+]
