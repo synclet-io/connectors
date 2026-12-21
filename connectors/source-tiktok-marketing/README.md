@@ -3,7 +3,8 @@
 [TikTok Business API](https://business-api.tiktok.com/portal/docs) source built on
 [synclet-go-sdk](https://github.com/synclet-io/synclet-go-sdk). Reads TikTok advertisers, their
 campaigns, ad groups and ads, daily BASIC reports at ad, ad group, campaign and advertiser level and
-at ad level by country, and an hourly BASIC report at ad level, the reports incrementally. Deleted campaigns, ad groups
+at ad level by country, an hourly BASIC report at ad level, and daily AUDIENCE reports at ad level by
+gender and age and by platform, the reports incrementally. Deleted campaigns, ad groups
 and ads are read too unless `include_deleted` is `false`; the ad-level reports leave deleted ads out
 (Deleted objects).
 
@@ -54,6 +55,8 @@ Every stream is in the namespace `tiktok_marketing`. Advertisers are read one af
 | `ads_report_daily` | `report/integrated/get/`, `data_level=AUCTION_AD` | full refresh, incremental | `ad_id`, `stat_time_day` |
 | `ads_report_by_country_daily` | same, `AUCTION_AD` by `country_code` | full refresh, incremental | `ad_id`, `country_code`, `stat_time_day` |
 | `ads_report_hourly` | same, `AUCTION_AD` by `stat_time_hour` | full refresh, incremental | `ad_id`, `stat_time_hour` |
+| `ads_audience_report_daily` | same, `report_type=AUDIENCE`, `AUCTION_AD` by `gender` and `age` | full refresh, incremental | `ad_id`, `gender`, `age`, `stat_time_day` |
+| `ads_audience_report_by_platform_daily` | same, `AUDIENCE`, `AUCTION_AD` by `platform` | full refresh, incremental | `ad_id`, `platform`, `stat_time_day` |
 | `ad_groups_report_daily` | same, `AUCTION_ADGROUP` | full refresh, incremental | `adgroup_id`, `stat_time_day` |
 | `campaigns_report_daily` | same, `AUCTION_CAMPAIGN` | full refresh, incremental | `campaign_id`, `stat_time_day` |
 | `advertisers_report_daily` | same, `AUCTION_ADVERTISER` | full refresh, incremental | `advertiser_id`, `stat_time_day` |
@@ -63,13 +66,22 @@ The entity streams ask for an explicit `fields` list and emit only those fields;
 list of `{key, value}` the API sends. They read everything on each sync and have no cursor. The
 `advertisers` stream emits `industry_id`; the API deprecates `industry`.
 
-The report streams request `report_type=BASIC` with the dimensions `[<level id>, "stat_time_day"]`
-(`"stat_time_hour"` for `ads_report_hourly`) and the metrics `spend`, `impressions`, `clicks`, `ctr`, `cpc`, `cpm`, `reach`, `frequency`,
-`conversion`, `cost_per_conversion` and `conversion_rate`. `ads_report_by_country_daily` adds the
-dimension `country_code` and the attribute metrics `campaign_id`, `campaign_name`, `adgroup_id`,
-`adgroup_name` and `ad_name`. A record carries `advertiser_id`, the level id, `country_code` as the
-API sends it (`None` where TikTok did not determine the country), `stat_time_day` as `YYYY-MM-DD`
-or `stat_time_hour`, the attributes as strings and the metrics as numbers; a metric the API sends as
+The report streams request `report_type=BASIC` (`AUDIENCE` for the audience streams) with the
+dimensions `[<level id>, "stat_time_day"]` (`"stat_time_hour"` for `ads_report_hourly`) followed by
+the stream's breakdown (`country_code`; `gender` and `age`; `platform`).
+
+The ad group, campaign and advertiser reports ask for the metrics `spend`, `impressions`, `clicks`,
+`ctr`, `cpc`, `cpm`, `reach`, `frequency`, `conversion`, `cost_per_conversion` and
+`conversion_rate`. The ad-level reports ask for the metrics the Airbyte TikTok source asks for in its
+streams of the same reports (`ads_reports_daily`, `ads_reports_by_country_daily`,
+`ads_reports_hourly`, `ads_audience_reports_daily`, `ads_audience_reports_by_platform_daily`), listed
+in `discover.go`, and for the attribute metrics `campaign_id`, `campaign_name`, `adgroup_id`,
+`adgroup_name`, `ad_name`, `ad_text`, `placement_type`, `promotion_type`, `tt_app_id`, `tt_app_name`,
+`mobile_app_id` and `dpa_target_audience_type`.
+
+A record carries `advertiser_id`, the level id, the breakdown as the API sends it (`country_code`
+`None` where TikTok did not determine the country), `stat_time_day` as `YYYY-MM-DD` or
+`stat_time_hour`, the attributes as strings and the metrics as numbers; a metric the API sends as
 `-` is null. A row without its time, with a time in another format or outside the requested range
 fails the stream with the stream, advertiser, range and time.
 
@@ -82,9 +94,9 @@ with `adgroup_status` or `campaign_status` `IN ["STATUS_ALL"]`, and `campaigns`,
 send `filtering` with `secondary_status` `CAMPAIGN_STATUS_ALL`, `ADGROUP_STATUS_ALL` or
 `AD_STATUS_ALL`. With `false` neither is sent.
 
-The ad-level reports (`ads_report_daily`, `ads_report_by_country_daily`, `ads_report_hourly`) send no
-status filter and leave deleted ads out: with a time dimension the API answers an `ad_status` filter
-other than `STATUS_NOT_DELETE` with no rows. A row of a deleted ad that a sync read before the ad was
+The ad-level reports (`ads_report_daily`, `ads_report_by_country_daily`, `ads_report_hourly` and the
+two audience reports) send no status filter and leave deleted ads out: with a time dimension the API
+answers a BASIC report's `ad_status` filter other than `STATUS_NOT_DELETE` with no rows. A row of a deleted ad that a sync read before the ad was
 deleted stays in the destination; the spend of deleted ads is in the ad group, campaign and
 advertiser reports. The advertiser level has no status filter and includes every ad.
 

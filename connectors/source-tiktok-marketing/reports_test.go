@@ -224,6 +224,8 @@ func TestReportDeletedFilter(t *testing.T) {
 		{stream: streamAdsReportDaily},
 		{stream: streamAdsReportByCountry},
 		{stream: streamAdsReportHourly},
+		{stream: streamAdsAudienceReport},
+		{stream: streamAdsAudienceReportByPlatform},
 		{stream: streamAdGroupsReportDaily, filtering: statusFilter("adgroup_status")},
 		{stream: streamCampaignsReportDaily, filtering: statusFilter("campaign_status")},
 		{stream: streamAdvertisersReportDaily},
@@ -269,7 +271,7 @@ func TestReportByCountry(t *testing.T) {
 	assert.JSONEq(t, `["ad_id","stat_time_day","country_code"]`, req.Get("dimensions"))
 	var metrics []string
 	require.NoError(t, json.Unmarshal([]byte(req.Get("metrics")), &metrics))
-	assert.Equal(t, slices.Concat(reportMetrics, []string{"campaign_id", "campaign_name", "adgroup_id", "adgroup_name", "ad_name"}), metrics)
+	assert.Equal(t, slices.Concat(adCountryMetrics, adAttributes), metrics)
 
 	recs := records(t, out, streamAdsReportByCountry)
 	require.Len(t, recs, 6)
@@ -354,6 +356,60 @@ func TestReportHourly(t *testing.T) {
 			require.EqualError(t, out.Err, tt.err)
 			assert.Empty(t, records(t, out, streamAdsReportHourly))
 			assert.Empty(t, out.States())
+		})
+	}
+}
+
+
+func TestReportAudience(t *testing.T) {
+	tests := []struct {
+		stream, dimensions string
+		breakdowns         []string
+		want               [][]string
+	}{
+		{
+			stream: streamAdsAudienceReport, dimensions: `["ad_id","stat_time_day","gender","age"]`, breakdowns: []string{"gender", "age"},
+			want: [][]string{{"MALE", "AGE_25_34"}, {"FEMALE", "AGE_25_34"}, {"NONE", "NONE"}},
+		},
+		{
+			stream: streamAdsAudienceReportByPlatform, dimensions: `["ad_id","stat_time_day","platform"]`, breakdowns: []string{"platform"},
+			want: [][]string{{"ANDROID"}, {"IPHONE"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.stream, func(t *testing.T) {
+			srv, h := fixtureServer(t, nil)
+			src, _ := testSource(srv)
+			out := runRead(t, src, testConfig(t, onlyAdvertiserA), configured(t, src, synclet.SyncModeIncremental, tt.stream), nil)
+			require.NoError(t, out.Err)
+
+			req := h.of(reportPath)[0].query
+			assert.Equal(t, "AUDIENCE", req.Get("report_type"))
+			assert.Equal(t, "AUCTION_AD", req.Get("data_level"))
+			assert.JSONEq(t, tt.dimensions, req.Get("dimensions"))
+			var metrics []string
+			require.NoError(t, json.Unmarshal([]byte(req.Get("metrics")), &metrics))
+			assert.Equal(t, slices.Concat(adAudienceMetrics, adAttributes), metrics)
+			assert.NotContains(t, req, "filtering")
+
+			recs := records(t, out, tt.stream)
+			var got [][]string
+			for _, r := range recs {
+				var key []string
+				for _, b := range tt.breakdowns {
+					key = append(key, r[b].(string))
+				}
+				got = append(got, key)
+			}
+			assert.Equal(t, tt.want, got)
+			first := recs[0]
+			assert.Equal(t, "2026-08-01", first["stat_time_day"])
+			assert.Equal(t, "Example text A1", first["ad_text"], "attributes stay strings")
+			assert.Equal(t, "-", first["tt_app_name"], "an attribute keeps a dash")
+			assert.Equal(t, 0.5, first["cpc"], "a metric is a number")
+			assert.Contains(t, first, "video_play_actions")
+			assert.Contains(t, recs[1], "cost_per_conversion")
+			assert.Nil(t, recs[1]["cost_per_conversion"], "a dash metric is null")
 		})
 	}
 }
