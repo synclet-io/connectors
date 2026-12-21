@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -52,4 +53,16 @@ func TestConfigDefaults(t *testing.T) {
 	off := false
 	c.IncludeDeleted = &off
 	assert.False(t, c.includeDeleted())
+}
+
+func TestConfigIncludeDeletedAdsInReports(t *testing.T) {
+	for raw, want := range map[string]bool{
+		`{}`: false,
+		`{"include_deleted_ads_in_reports":true}`:  true,
+		`{"include_deleted_ads_in_reports":false}`: false,
+	} {
+		var c Config
+		require.NoError(t, json.Unmarshal([]byte(raw), &c))
+		assert.Equal(t, want, c.IncludeDeletedAdsInReports, raw)
+	}
 }

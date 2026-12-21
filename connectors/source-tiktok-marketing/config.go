@@ -26,6 +26,9 @@ type Config struct {
 	// IncludeDeleted reads deleted campaigns, ad groups and ads and their
 	// report rows; nil means true.
 	IncludeDeleted *bool `json:"include_deleted,omitempty"`
+	// IncludeDeletedAdsInReports reads the rows of deleted ads in the
+	// ad-level reports with a second request per report window.
+	IncludeDeletedAdsInReports bool `json:"include_deleted_ads_in_reports,omitempty"`
 }
 
 func (c Config) validate() error {

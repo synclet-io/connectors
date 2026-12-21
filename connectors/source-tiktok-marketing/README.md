@@ -6,7 +6,7 @@ campaigns, ad groups and ads, daily BASIC reports at ad, ad group, campaign and 
 at ad level by country, an hourly BASIC report at ad level, and daily AUDIENCE reports at ad level by
 gender and age and by platform, the reports incrementally. Deleted campaigns, ad groups
 and ads are read too unless `include_deleted` is `false`; the ad-level reports leave deleted ads out
-(Deleted objects).
+unless `include_deleted_ads_in_reports` is `true` (Deleted objects).
 
 ```bash
 task test CONNECTOR=source-tiktok-marketing     # no network, no credentials
@@ -26,6 +26,7 @@ Requests go to `https://business-api.tiktok.com/open_api/v1.3/`.
 | `end_date` | no | Last day of the report streams; empty reads up to tomorrow (UTC) |
 | `lookback_days` | no | Days, 0 to 30, before the saved day an incremental report read starts again (default 3) |
 | `include_deleted` | no | Read deleted campaigns, ad groups and ads, and the ad group and campaign report rows of deleted objects (default `true`) |
+| `include_deleted_ads_in_reports` | no | Read the rows of deleted ads in the ad-level reports with a second request per report window (default `false`) |
 
 ```json
 {"access_token": "<token>", "advertiser_ids": ["<advertiser id>"], "start_date": "2026-01-01"}
@@ -95,10 +96,19 @@ send `filtering` with `secondary_status` `CAMPAIGN_STATUS_ALL`, `ADGROUP_STATUS_
 `AD_STATUS_ALL`. With `false` neither is sent.
 
 The ad-level reports (`ads_report_daily`, `ads_report_by_country_daily`, `ads_report_hourly` and the
-two audience reports) send no status filter and leave deleted ads out: with a time dimension the API
-answers a BASIC report's `ad_status` filter other than `STATUS_NOT_DELETE` with no rows. A row of a deleted ad that a sync read before the ad was
-deleted stays in the destination; the spend of deleted ads is in the ad group, campaign and
-advertiser reports. The advertiser level has no status filter and includes every ad.
+two audience reports) send no status filter, and the API leaves out the ads deleted by the time a
+window is read. A row of a deleted ad that a sync read before the ad was deleted stays in the
+destination. `include_deleted` does not change these reports. With `include_deleted_ads_in_reports`
+each of their windows is read twice with the same parameters: first without `filtering`, then, once
+that request has succeeded, with `filtering` `ad_status` `IN ["STATUS_DELETE"]`, which returns only the
+rows of deleted ads. Together they hold every ad's rows. An empty second response is no error; any
+error of the second request, 40067 included, fails the stream, and the state of a window is saved
+only after both requests. An ad deleted between the two requests can come in both with the same
+primary key. `STATUS_ALL` is not used at the ad level: with a time dimension the API answers it with no
+rows or leaves out ads that are not deleted, depending on the dates.
+
+The spend of deleted ads is also in the ad group, campaign and advertiser reports. The advertiser
+level has no status filter and includes every ad.
 
 Lists are paged 1000 at a time by `page` and `page_size` until `page_info.total_page`.
 

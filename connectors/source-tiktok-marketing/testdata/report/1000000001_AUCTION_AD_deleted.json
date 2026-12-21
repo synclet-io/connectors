@@ -1,0 +1,21 @@
+[
+  {
+    "dimensions": {
+      "ad_id": "1820000000000009",
+      "stat_time_day": "2026-08-01 00:00:00"
+    },
+    "metrics": {
+      "spend": "3.00",
+      "impressions": "1000",
+      "clicks": "20",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "800",
+      "frequency": "1.25",
+      "conversion": "0",
+      "cost_per_conversion": "-",
+      "conversion_rate": "0.00"
+    }
+  }
+]

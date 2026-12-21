@@ -98,7 +98,9 @@ type streamDef struct {
 	// the filter that includes deleted objects. It is empty at the ad level,
 	// where the API returns no rows for a report with a time dimension and an
 	// ad_status filter other than STATUS_NOT_DELETE, and at the advertiser
-	// level, which has no such filter.
+	// level, which has no such filter. deletedAds marks an ad-level report,
+	// whose rows of deleted ads a second request per window reads with
+	// include_deleted_ads_in_reports.
 	reportType   string
 	dataLevel    string
 	dimension    string
@@ -107,6 +109,7 @@ type streamDef struct {
 	metrics      []string
 	attributes   []string
 	statusFilter string
+	deletedAds   bool
 }
 
 func (d streamDef) incremental() bool { return d.kind == kindReport }
@@ -270,23 +273,24 @@ var streamDefs = []streamDef{
 		[]field{utmParams}),
 	report(streamDef{
 		name: streamAdsReportDaily, reportType: reportBasic, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: dayGrain,
-		metrics: adDailyMetrics, attributes: adAttributes,
+		metrics: adDailyMetrics, attributes: adAttributes, deletedAds: true,
 	}),
 	report(streamDef{
 		name: streamAdsReportByCountry, reportType: reportBasic, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: dayGrain,
-		breakdowns: []string{"country_code"}, metrics: adCountryMetrics, attributes: adAttributes,
+		breakdowns: []string{"country_code"}, metrics: adCountryMetrics, attributes: adAttributes, deletedAds: true,
 	}),
 	report(streamDef{
 		name: streamAdsReportHourly, reportType: reportBasic, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: hourGrain,
-		metrics: adHourlyMetrics, attributes: adAttributes,
+		metrics: adHourlyMetrics, attributes: adAttributes, deletedAds: true,
 	}),
 	report(streamDef{
 		name: streamAdsAudienceReport, reportType: reportAudience, dataLevel: "AUCTION_AD", dimension: "ad_id", grain: dayGrain,
-		breakdowns: []string{"gender", "age"}, metrics: adAudienceMetrics, attributes: adAttributes,
+		breakdowns: []string{"gender", "age"}, metrics: adAudienceMetrics, attributes: adAttributes, deletedAds: true,
 	}),
 	report(streamDef{
 		name: streamAdsAudienceReportByPlatform, reportType: reportAudience, dataLevel: "AUCTION_AD", dimension: "ad_id",
 		grain: dayGrain, breakdowns: []string{"platform"}, metrics: adAudienceMetrics, attributes: adAttributes,
+		deletedAds: true,
 	}),
 	report(streamDef{
 		name: streamAdGroupsReportDaily, reportType: reportBasic, dataLevel: "AUCTION_ADGROUP", dimension: "adgroup_id",

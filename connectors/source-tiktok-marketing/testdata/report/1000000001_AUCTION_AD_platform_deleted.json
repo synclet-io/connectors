@@ -1,0 +1,39 @@
+[
+  {
+    "dimensions": {
+      "ad_id": "1820000000000009",
+      "stat_time_day": "2026-08-01 00:00:00",
+      "platform": "ANDROID"
+    },
+    "metrics": {
+      "campaign_id": "1800000000000001",
+      "campaign_name": "Example Campaign A",
+      "adgroup_id": "1810000000000001",
+      "adgroup_name": "Example Ad Group A",
+      "ad_name": "Example Deleted Ad A9",
+      "ad_text": "Example text A9",
+      "placement_type": "PLACEMENT_TYPE_NORMAL",
+      "promotion_type": "WEBSITE",
+      "tt_app_id": "0",
+      "tt_app_name": "-",
+      "mobile_app_id": "-",
+      "dpa_target_audience_type": "-",
+      "spend": "3.00",
+      "impressions": "700",
+      "clicks": "14",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "560",
+      "frequency": "1.25",
+      "conversion": "1",
+      "cost_per_conversion": "7.00",
+      "conversion_rate": "7.14",
+      "video_play_actions": "350",
+      "video_watched_2s": "175",
+      "likes": "7",
+      "real_time_result": "1",
+      "cost_per_1000_reached": "12.50"
+    }
+  }
+]
