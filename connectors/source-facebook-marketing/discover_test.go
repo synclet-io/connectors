@@ -65,8 +65,8 @@ func TestCatalogParity(t *testing.T) {
 		}
 		assert.Equal(t, want, toParity(t, got), want.Name)
 	}
-	for _, added := range []string{streamAdAccounts, streamCampaigns, streamAdSets, streamAds, streamAdCreatives} {
+	for _, added := range []string{streamAdAccounts, streamCampaigns, streamAdSets, streamAds, streamAdCreatives, streamActivities} {
 		assert.Contains(t, streams, added)
 	}
-	assert.Len(t, streams, 13)
+	assert.Len(t, streams, 14)
 }

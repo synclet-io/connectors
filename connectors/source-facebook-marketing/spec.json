@@ -1,7 +1,7 @@
 {
   "changelogUrl": "",
   "connectionSpecification": {
-    "description": "Reads Meta ad accounts, campaigns, ad sets, ads, creatives, business extended credits and daily ad insights from the Facebook Marketing API.",
+    "description": "Reads Meta ad accounts, campaigns, ad sets, ads, creatives, business extended credits, daily ad insights and the ad account activity log from the Facebook Marketing API.",
     "properties": {
       "credentials": {
         "default": [
@@ -54,7 +54,7 @@
         "type": "array"
       },
       "end_date": {
-        "description": "Last day, YYYY-MM-DD, whose insights are read; empty reads up to today.",
+        "description": "Last day, YYYY-MM-DD, whose insights and activities are read; empty reads up to today.",
         "format": "date",
         "order": 2,
         "title": "End Date",
@@ -96,7 +96,7 @@
         "type": "integer"
       },
       "start_date": {
-        "description": "First day, YYYY-MM-DD, whose insights are read.",
+        "description": "First day, YYYY-MM-DD, whose insights and activities are read.",
         "examples": [
           "2026-01-01"
         ],

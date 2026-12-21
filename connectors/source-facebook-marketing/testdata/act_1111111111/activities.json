@@ -1,0 +1,67 @@
+{
+  "data": [
+    {
+      "actor_id": "100000000000001",
+      "actor_name": "Example User",
+      "application_id": "200000000000001",
+      "application_name": "Example App",
+      "date_time_in_timezone": "10/17/2026 at 2:44 PM",
+      "event_time": "2026-10-17T21:44:24+0000",
+      "event_type": "ad_account_update_status",
+      "extra_data": "{\"old_value\":\"Active\",\"new_value\":\"Disabled\"}",
+      "object_id": "1111111111",
+      "object_name": "Account A",
+      "object_type": "ACCOUNT",
+      "translated_event_type": "Account status updated"
+    },
+    {
+      "actor_id": "100000000000001",
+      "actor_name": "Example User",
+      "application_id": "200000000000001",
+      "application_name": "Example App",
+      "date_time_in_timezone": "10/17/2026 at 2:15 AM",
+      "event_time": "2026-10-17T09:15:00+0000",
+      "event_type": "edit_images",
+      "extra_data": "{\"image_hash\":\"aaa\"}",
+      "object_id": "1111111111",
+      "object_name": "Account A",
+      "object_type": "",
+      "translated_event_type": "Images edited"
+    },
+    {
+      "actor_id": "100000000000001",
+      "actor_name": "Example User",
+      "application_id": "200000000000001",
+      "application_name": "Example App",
+      "date_time_in_timezone": "10/17/2026 at 2:15 AM",
+      "event_time": "2026-10-17T09:15:00+0000",
+      "event_type": "edit_images",
+      "extra_data": "{\"image_hash\":\"bbb\"}",
+      "object_id": "1111111111",
+      "object_name": "Account A",
+      "object_type": "",
+      "translated_event_type": "Images edited"
+    },
+    {
+      "actor_id": "100000000000001",
+      "actor_name": "Example User",
+      "application_id": "200000000000001",
+      "application_name": "Example App",
+      "date_time_in_timezone": "17/10/2026 a las 2:15",
+      "event_time": "2026-10-17T09:15:00+0000",
+      "event_type": "edit_images",
+      "extra_data": "{\"image_hash\":\"aaa\"}",
+      "object_id": "1111111111",
+      "object_name": "Account A renamed",
+      "object_type": "",
+      "translated_event_type": "Imágenes editadas"
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "b0",
+      "after": "act2"
+    },
+    "next": "https://graph.example.com/next?after=act2"
+  }
+}

@@ -34,14 +34,13 @@ func (s Source) Read(ctx context.Context, cfg Config, catalog *synclet.Configure
 		if !ok {
 			return synclet.ConfigError(fmt.Errorf("unknown stream %q", desc.Name))
 		}
-		// The state of an insights stream is shared by every credential.
-		var st *insightsState
-		if d.kind == kindInsights && cs.SyncMode == synclet.SyncModeIncremental {
-			loaded, err := loadInsightsState(desc, state)
-			if err != nil {
+		// The state of an incremental stream is shared by every credential.
+		var st incrementalState
+		if cs.SyncMode == synclet.SyncModeIncremental {
+			var err error
+			if st, err = loadIncrementalState(d, desc, state); err != nil {
 				return err
 			}
-			st = &loaded
 		}
 		for i, cr := range creds {
 			if failed[i] != nil {
@@ -65,12 +64,39 @@ func (s Source) Read(ctx context.Context, cfg Config, catalog *synclet.Configure
 	return newCredentialsError(failed)
 }
 
-// readStream reads one stream of one credential. st is the state of an
-// incremental insights stream, else nil.
-func (s Source) readStream(ctx context.Context, c *apiClient, cfg Config, cr Credential, d streamDef, desc synclet.StreamDescriptor, st *insightsState, em *synclet.Emitter) error {
+// incrementalState is the state of an incremental stream: the field of the
+// stream's kind is set. Both are nil for a full refresh.
+type incrementalState struct {
+	insights   *insightsState
+	activities *activitiesState
+}
+
+func loadIncrementalState(d streamDef, desc synclet.StreamDescriptor, state *synclet.InputState) (incrementalState, error) {
+	var st incrementalState
 	switch d.kind {
 	case kindInsights:
-		return s.readInsights(ctx, c, cfg, cr.accounts(), d, desc, st, em)
+		loaded, err := loadInsightsState(desc, state)
+		if err != nil {
+			return st, err
+		}
+		st.insights = &loaded
+	case kindActivities:
+		loaded, err := loadActivitiesState(desc, state)
+		if err != nil {
+			return st, err
+		}
+		st.activities = &loaded
+	}
+	return st, nil
+}
+
+// readStream reads one stream of one credential.
+func (s Source) readStream(ctx context.Context, c *apiClient, cfg Config, cr Credential, d streamDef, desc synclet.StreamDescriptor, st incrementalState, em *synclet.Emitter) error {
+	switch d.kind {
+	case kindInsights:
+		return s.readInsights(ctx, c, cfg, cr.accounts(), d, desc, st.insights, em)
+	case kindActivities:
+		return s.readActivities(ctx, c, cfg, cr.accounts(), d, desc, st.activities, em)
 	case kindAdAccounts:
 		return readAdAccounts(ctx, c, cr.accounts(), d, desc, em)
 	case kindEdge:

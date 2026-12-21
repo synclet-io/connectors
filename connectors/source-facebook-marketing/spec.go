@@ -25,7 +25,7 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 		},
 		ConnectionSpecification: synclet.ConnectionSpecification{
 			Title:       "Facebook Marketing Source Spec",
-			Description: "Reads Meta ad accounts, campaigns, ad sets, ads, creatives, business extended credits and daily ad insights from the Facebook Marketing API.",
+			Description: "Reads Meta ad accounts, campaigns, ad sets, ads, creatives, business extended credits, daily ad insights and the ad account activity log from the Facebook Marketing API.",
 			Type:        "object",
 			Required:    []synclet.PropertyName{"credentials", "start_date"},
 			Properties: synclet.Properties{Properties: map[synclet.PropertyName]synclet.PropertySpec{
@@ -63,12 +63,12 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 				},
 				"start_date": {
 					Title:        "Start Date",
-					Description:  "First day, YYYY-MM-DD, whose insights are read.",
+					Description:  "First day, YYYY-MM-DD, whose insights and activities are read.",
 					PropertyType: typed(synclet.String), Format: synclet.Date, Examples: []string{"2026-01-01"}, Order: order(1),
 				},
 				"end_date": {
 					Title:        "End Date",
-					Description:  "Last day, YYYY-MM-DD, whose insights are read; empty reads up to today.",
+					Description:  "Last day, YYYY-MM-DD, whose insights and activities are read; empty reads up to today.",
 					PropertyType: typed(synclet.String), Format: synclet.Date, Order: order(2),
 				},
 				"lookback_days": {

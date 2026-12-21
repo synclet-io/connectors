@@ -2,8 +2,9 @@
 
 [Facebook Marketing API](https://developers.facebook.com/docs/marketing-api) source built on
 [synclet-go-sdk](https://github.com/synclet-io/synclet-go-sdk). Reads Meta ad accounts, their
-campaigns, ad sets, ads and creatives, business extended credits, and daily ad insights through the
-asynchronous report API, the insights incrementally by `date_start`.
+campaigns, ad sets, ads and creatives, business extended credits, daily ad insights through the
+asynchronous report API, the insights incrementally by `date_start`, and the activity log of each ad
+account, incrementally by `event_time`.
 
 ```bash
 task test CONNECTOR=source-facebook-marketing     # no network, no credentials
@@ -19,8 +20,8 @@ every few months and retires each about two years later; bump the constant and r
 | Key | Required | Meaning |
 |---|---|---|
 | `credentials` | yes | Access tokens, each with the ad accounts and businesses it reads; see below |
-| `start_date` | yes | First day of the insights streams, `YYYY-MM-DD` |
-| `end_date` | no | Last day of the insights streams; empty reads up to today |
+| `start_date` | yes | First day of the insights streams and `activities`, `YYYY-MM-DD` |
+| `end_date` | no | Last day of the insights streams and `activities`; empty reads up to today |
 | `lookback_days` | no | Days before the saved `date_start` an incremental read starts again (default 28) |
 | `graph_api_base_url` | no | Replaces `https://graph.facebook.com`, for example a proxy; `/v26.0/` is appended |
 | `graph_api_headers` | no | Extra headers for every request, `[{"name": "...", "value": "..."}]` |
@@ -93,6 +94,7 @@ of each, are read one after another.
 | `adsets` | `act_<id>/adsets` | full refresh | `id` |
 | `ads` | `act_<id>/ads` | full refresh | `id` |
 | `ad_creatives` | `act_<id>/adcreatives` | full refresh | `id` |
+| `activities` | `act_<id>/activities` | full refresh, incremental | `account_id`, `event_key` |
 
 The ad-level insights streams carry ids and names of the campaign, ad set and ad, `spend`, `clicks`,
 `unique_clicks`, `impressions`, `inline_link_clicks`, `unique_inline_link_clicks`, and the action
@@ -135,6 +137,38 @@ return deleted objects, so a deleted object keeps the last status read in an app
 Meta still changes insights for about 28 days, and breakdowns older than 13 months lose `reach` and
 `frequency`.
 
+## Activities
+
+`activities` reads the activity log of each ad account: changes of the account, its campaigns, ad
+sets, ads, audiences and billing, with every event type and no filter. Each request asks for every
+field of [AdActivity](https://developers.facebook.com/docs/marketing-api/reference/ad-activity/) in
+`v26.0`: `actor_id`, `actor_name`, `application_id`, `application_name`, `date_time_in_timezone`,
+`event_time`, `event_type`, `extra_data`, `object_id`, `object_name`, `object_type` and
+`translated_event_type`. Records carry these fields, `account_id` (the account read, without `act_`)
+and `event_key`; `event_time` is RFC 3339, `extra_data` the JSON string Meta sends, and `object_type`
+may be empty. A change of the account status is the event type `ad_account_update_status`.
+
+Meta writes `translated_event_type` and `date_time_in_timezone` in the language of the token's user;
+the type of an event is `event_type`, which is the same in every language.
+
+Meta sends no event id, and `account_id`, `event_time`, `event_type` and `object_id` are not unique:
+two changes of one object in one second, such as two image edits, differ only in `extra_data`. The
+primary key is therefore `account_id` and `event_key`, the SHA-256 (hex) of the canonical JSON (keys
+in alphabetical order, no spaces, HTML characters not escaped) of `account_id`, `event_time` (as Meta
+sends it), `event_type`, `object_id`, `object_type`, `actor_id`, `application_id` and `extra_data`,
+each as Meta sends it and null when missing. The localized fields and the names are left out of the
+key: they change with the token's language or a rename, while the event does not. Records with the
+same key are one event; a read emits the first of them.
+
+A read asks for a range with `since` and `until` in Unix seconds: Meta takes a date in `until` as
+the start of that day, which would leave the day out. The range starts at `start_date` 00:00 UTC, or
+for an incremental read of an account with a saved time, an hour before its latest saved
+`event_time`, never before `start_date`; it ends at the time of the read, or at the end of `end_date`
+(00:00 UTC of the next day) when that is earlier. The hour of overlap reads again the events in the
+same second as the saved one; their repeats are dropped by the primary key in an append-dedup table.
+`lookback_days` does not apply: an event does not change once it is logged. Events outside the range
+are dropped.
+
 ## Insights reports
 
 Each insights stream creates one asynchronous report job per account (`POST act_<id>/insights` with
@@ -166,6 +200,16 @@ Each report logs a line with the stream, account, range, rows and time it took, 
 
 To re-sync a past range, set an account's `date_start` (plus the lookback) and `end_date` in the state
 by hand: the next read stops at that `end_date`, and the state it saves no longer has one.
+
+`activities` uses the source-defined cursor `event_time` and keeps the latest `event_time` read of
+each account, saved after each account; an account without events read has no entry:
+
+```json
+{"accounts": {"1234567890": {"event_time": "2026-10-17T21:44:24Z"}}}
+```
+
+Each account logs a line with its range, events and time, such as
+`activities: account act_1234567890 2026-10-17T20:44:24Z..2026-10-18T12:00:00Z: 12 events in 1s`.
 
 ## Throttling
 
