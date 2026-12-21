@@ -112,6 +112,11 @@ The entity streams carry, besides ids, names, `created_time` and `updated_time`:
 | `ads` | `campaign_id`, `adset_id`, `status`, `effective_status`, `creative_id` (from `creative{id}`), `ad_review_feedback` (object), `issues_info` (array) |
 | `ad_creatives` | `title`, `body`, `object_type`, `thumbnail_url` |
 
+`business_id` and `business_name` need the `business_management` permission, which the rest of the
+source does not. When Meta refuses them to a token (code 100, `Requires business_management permission
+to access the field`), the account is read again without them: both are null, and the read logs a
+warning and goes on.
+
 Meta sends these amounts in the smallest unit of the account currency, such as cents for USD; each
 is emitted as Meta sends it and again as `<name>_amount`, a decimal number in the account currency
 (CLP, COP, CRC, HUF, ISK, IDR, JPY, KRW, PYG, TWD and VND have no smaller unit). `campaigns` and

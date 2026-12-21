@@ -59,6 +59,9 @@ type field struct {
 	minor bool
 	// derived marks a field the connector computes, not requested.
 	derived bool
+	// permission is a permission besides ads_read that Meta requires for the
+	// field; a token without it reads the stream without the field.
+	permission string
 }
 
 // streamDef describes one stream and how it is read.
@@ -102,6 +105,13 @@ func (d streamDef) requestFields() []string {
 		}
 	}
 	return names
+}
+
+// withoutPermission returns the stream without the fields that require
+// permission.
+func (d streamDef) withoutPermission(permission string) streamDef {
+	d.fields = slices.DeleteFunc(slices.Clone(d.fields), func(f field) bool { return f.permission == permission })
+	return d
 }
 
 // hasMinorAmounts says whether the stream has amounts in the smallest
@@ -161,6 +171,17 @@ func described(f field, desc string) field {
 // creative{id}.
 func ref(name, request string, path ...string) field {
 	return field{name: name, typ: synclet.String, request: request, path: path}
+}
+
+// businessManagement is the permission Meta requires for the business of an ad
+// account.
+const businessManagement = "business_management"
+
+// businessRef is a field of the business that owns an ad account.
+func businessRef(name, key, desc string) field {
+	f := described(ref(name, "business{id,name}", "business", key), desc+" Null when the token lacks "+businessManagement+".")
+	f.permission = businessManagement
+	return f
 }
 
 // unsetBudget are the values Meta sends for a budget or spend cap that is
@@ -323,8 +344,8 @@ var streamDefs = []streamDef{
 			[]field{
 				described(field{name: "disable_reason", typ: synclet.Integer},
 					"Why the account is disabled: 0 none, 1 ads integrity policy, 3 risk payment, and so on, as Meta lists them."),
-				described(ref("business_id", "business{id,name}", "business", "id"), "ID of the business that owns the account."),
-				described(ref("business_name", "business{id,name}", "business", "name"), "Name of the business that owns the account."),
+				businessRef("business_id", "id", "ID of the business that owns the account."),
+				businessRef("business_name", "name", "Name of the business that owns the account."),
 				described(field{name: "timezone_offset_hours_utc", typ: synclet.Number}, "Offset of the account time zone from UTC, in hours."),
 			},
 		),

@@ -159,10 +159,21 @@ func fieldsQuery(names []string) url.Values {
 	return url.Values{"fields": {strings.Join(names, ",")}}
 }
 
+// readAdAccounts reads the object of each account. An account whose business
+// Meta refuses to a token without business_management is read again without
+// the business fields, with a warning in the log.
 func readAdAccounts(ctx context.Context, c *apiClient, accounts []string, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
 	for _, acct := range accounts {
 		var obj map[string]any
-		if err := c.get(ctx, "act_"+acct, fieldsQuery(d.requestFields()), &obj); err != nil {
+		err := c.get(ctx, "act_"+acct, fieldsQuery(d.requestFields()), &obj)
+		if missingPermission(err, businessManagement) {
+			msg := fmt.Sprintf("%s: account act_%s is read without business_id and business_name: %v", d.name, acct, err)
+			if err := em.Log(synclet.LogLevelWarn, msg); err != nil {
+				return emitted(err)
+			}
+			err = c.get(ctx, "act_"+acct, fieldsQuery(d.withoutPermission(businessManagement).requestFields()), &obj)
+		}
+		if err != nil {
 			return fmt.Errorf("%s: %w", d.name, err)
 		}
 		currency, _ := obj["currency"].(string)
