@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -131,4 +133,52 @@ func TestParseAmount(t *testing.T) {
 		_, ok := parseAmount(in)
 		assert.False(t, ok, in)
 	}
+}
+
+func TestReadAdAccountsWithoutBusinessManagement(t *testing.T) {
+	path := "act_" + testAccountA
+	refused := fixture{status: http.StatusBadRequest, file: "errors/no_business_management"}
+
+	t.Run("the account is read without its business, with a warning", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{"GET " + path: {refused, {file: path + "_no_business"}}})
+		src, _ := testSource(srv)
+		out := runRead(t, src, testConfig(t, nil), configured(t, src, synclet.SyncModeFullRefresh, streamAdAccounts), nil)
+		require.NoError(t, out.Err)
+
+		reqs := requestsOf(h, http.MethodGet, path)
+		require.Len(t, reqs, 2)
+		first, second := reqs[0].query.Get("fields"), reqs[1].query.Get("fields")
+		assert.Contains(t, first, ",business{id,name}")
+		assert.Equal(t, strings.Replace(first, ",business{id,name}", "", 1), second, "only the business is left out")
+
+		accounts := byID(records(t, out, streamAdAccounts))
+		require.Len(t, accounts, 2)
+		assert.NotContains(t, accounts[path], "business_id")
+		assert.NotContains(t, accounts[path], "business_name")
+		assert.Equal(t, 1234.56, accounts[path]["amount_spent_amount"], "the other fields are read")
+
+		var warnings []string
+		for _, l := range out.Logs() {
+			if l.Level == synclet.LogLevelWarn {
+				warnings = append(warnings, l.Message)
+			}
+		}
+		assert.Equal(t, []string{"ad_accounts: account act_1111111111 is read without business_id and business_name: " +
+			"GET act_1111111111: HTTP 400 code 100: (#100) Requires business_management permission to access the field."}, warnings)
+	})
+
+	t.Run("another error of the second request fails the read", func(t *testing.T) {
+		srv, _ := fixtureServer(t, map[string][]fixture{"GET " + path: {refused, {status: http.StatusBadRequest, file: "errors/no_permission"}}})
+		src, _ := testSource(srv)
+		out := runRead(t, src, testConfig(t, onlyAccountA), configured(t, src, synclet.SyncModeFullRefresh, streamAdAccounts), nil)
+		require.ErrorContains(t, out.Err, "code 200")
+	})
+
+	t.Run("another code 100 fails the read at once", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{"GET " + path: {{status: http.StatusBadRequest, file: "errors/unknown_field"}}})
+		src, _ := testSource(srv)
+		out := runRead(t, src, testConfig(t, onlyAccountA), configured(t, src, synclet.SyncModeFullRefresh, streamAdAccounts), nil)
+		require.ErrorContains(t, out.Err, "nonexisting field")
+		assert.Len(t, requestsOf(h, http.MethodGet, path), 1)
+	})
 }

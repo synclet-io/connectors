@@ -233,6 +233,15 @@ func tooMuchData(err error) bool {
 		strings.Contains(strings.ToLower(ae.graph.Message), "reduce the amount of data")
 }
 
+// missingPermission says whether err is Meta's refusal of a requested field
+// for lack of permission, code 100 "Requires <permission> permission to access
+// the field."
+func missingPermission(err error, permission string) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && ae.graph.Code == 100 &&
+		strings.Contains(ae.graph.Message, "Requires "+permission+" permission")
+}
+
 // throttleWait returns how long the usage headers of a throttled response ask
 // to wait: the longest estimated_time_to_regain_access (minutes) of
 // X-Business-Use-Case-Usage and reset_time_duration (seconds) of
