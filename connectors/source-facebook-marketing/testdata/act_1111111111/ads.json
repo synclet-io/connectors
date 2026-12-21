@@ -9,7 +9,11 @@
       "status": "PAUSED",
       "effective_status": "PAUSED",
       "created_time": "2026-02-03T10:00:00+0000",
-      "updated_time": "2026-10-03T08:30:00+0000"
+      "updated_time": "2026-10-03T08:30:00+0000",
+      "creative": {
+        "id": "650001"
+      },
+      "issues_info": []
     },
     {
       "id": "640002",
@@ -17,10 +21,25 @@
       "campaign_id": "620002",
       "adset_id": "630002",
       "name": "Ad 2",
-      "status": "PAUSED",
-      "effective_status": "PAUSED",
+      "status": "ACTIVE",
+      "effective_status": "DISAPPROVED",
       "created_time": "2026-02-03T10:00:00+0000",
-      "updated_time": "2026-10-03T08:30:00+0000"
+      "updated_time": "2026-10-03T08:30:00+0000",
+      "creative": {
+        "id": "650002"
+      },
+      "ad_review_feedback": {
+        "global": {
+          "Misleading Claims": "Ads may not contain claims that are exaggerated."
+        }
+      },
+      "issues_info": [
+        {
+          "error_code": 1815869,
+          "error_summary": "Ad not approved",
+          "level": "AD"
+        }
+      ]
     }
   ],
   "paging": {

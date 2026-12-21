@@ -113,7 +113,7 @@ func (s Source) readInsights(ctx context.Context, c *apiClient, cfg Config, acco
 					return nil
 				}
 				rows++
-				return emitted(em.Record(desc, record(d.fields, obj)))
+				return emitted(em.Record(desc, record(d.fields, obj, "")))
 			})
 			if err != nil {
 				return err

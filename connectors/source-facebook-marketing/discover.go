@@ -44,6 +44,19 @@ type field struct {
 	typ    synclet.PropType
 	format synclet.FormatType
 	desc   string
+	// request is the field the API is asked for, such as creative{id}, and
+	// path where its value is in the response, such as creative.id; both
+	// default to name.
+	request string
+	path    []string
+	// none are values of the API that mean the field is not set, such as
+	// "0" for a budget; the record has null for them.
+	none []string
+	// minor marks an amount in the smallest unit of the account currency;
+	// the stream also has <name>_amount, the same amount as a decimal number.
+	minor bool
+	// derived marks a field the connector computes, not requested.
+	derived bool
 }
 
 // streamDef describes one stream and how it is read.
@@ -62,16 +75,29 @@ type streamDef struct {
 func (d streamDef) incremental() bool { return d.kind == kindInsights }
 
 // requestFields returns the fields a request asks the API for: every schema
-// field but the breakdowns and date_start, which the API adds on its own.
+// field but the breakdowns and date_start, which the API adds on its own, and
+// the fields the connector computes.
 func (d streamDef) requestFields() []string {
 	var names []string
 	for _, f := range d.fields {
-		if f.name == "date_start" || slices.Contains(d.breakdowns, f.name) {
+		if f.derived || f.name == "date_start" || slices.Contains(d.breakdowns, f.name) {
 			continue
 		}
-		names = append(names, f.name)
+		r := f.request
+		if r == "" {
+			r = f.name
+		}
+		if !slices.Contains(names, r) {
+			names = append(names, r)
+		}
 	}
 	return names
+}
+
+// hasMinorAmounts says whether the stream has amounts in the smallest
+// currency unit, whose decimal amounts need the account currency.
+func (d streamDef) hasMinorAmounts() bool {
+	return slices.ContainsFunc(d.fields, func(f field) bool { return f.minor })
 }
 
 func (d streamDef) stream() synclet.Stream {
@@ -115,6 +141,49 @@ func timeFields(names ...string) []field {
 
 func concat(parts ...[]field) []field { return slices.Concat(parts...) }
 
+// described sets desc of a field.
+func described(f field, desc string) field {
+	f.desc = desc
+	return f
+}
+
+// ref is a field read from a linked object, such as creative_id from
+// creative{id}.
+func ref(name, request string, path ...string) field {
+	return field{name: name, typ: synclet.String, request: request, path: path}
+}
+
+// unsetBudget are the values Meta sends for a budget or spend cap that is
+// not set: 0, and for a campaign spend cap also the value that removes it.
+var unsetBudget = []string{"0", "922337203685478"}
+
+// minorAmount is an amount in the smallest unit of the account currency, such
+// as cents for USD, followed by the same amount as a decimal number. Values of
+// none become null in both.
+func minorAmount(name, meaning string, none ...string) []field {
+	return []field{
+		{name: name, typ: synclet.Integer, minor: true, none: none,
+			desc: meaning + ", in the smallest unit of the account currency, such as cents for USD."},
+		{name: name + "_amount", typ: synclet.Number, derived: true,
+			desc: meaning + ", as a decimal number in the account currency."},
+	}
+}
+
+// budgetFields are the budget fields of a campaign or an ad set; a budget
+// set on the other level is null.
+func budgetFields(level string) []field {
+	return concat(
+		minorAmount("daily_budget", "Daily budget of the "+level+"; null when it has none", unsetBudget...),
+		minorAmount("lifetime_budget", "Lifetime budget of the "+level+"; null when it has none", unsetBudget...),
+		minorAmount("budget_remaining", "Budget the "+level+" has left"),
+		[]field{described(field{name: "bid_strategy", typ: synclet.String},
+			"Bid strategy, such as LOWEST_COST_WITHOUT_CAP or COST_CAP.")},
+	)
+}
+
+// hourlyBreakdown is the breakdown of ad_insights_hourly.
+const hourlyBreakdown = "hourly_stats_aggregated_by_advertiser_time_zone"
+
 // adInsightsFields are the fields of ad_insights and its breakdown streams.
 var adInsightsFields = concat(
 	fields(synclet.String, "account_id", "campaign_id", "campaign_name", "adset_id", "adset_name", "ad_id", "ad_name"),
@@ -127,10 +196,16 @@ var adInsightsFields = concat(
 )
 
 func adInsights(name string, breakdowns ...string) streamDef {
+	fs := adInsightsFields
+	// Meta has no reach with hourly breakdowns: it sends 0, not the reach.
+	if !slices.Contains(breakdowns, hourlyBreakdown) {
+		fs = concat(fs, []field{described(field{name: "reach", typ: synclet.Integer},
+			"People who saw the ad at least once.")})
+	}
 	return streamDef{
 		name:       name,
 		kind:       kindInsights,
-		fields:     concat(adInsightsFields, fields(synclet.String, breakdowns...)),
+		fields:     concat(fs, fields(synclet.String, breakdowns...)),
 		pk:         append([]string{"account_id", "ad_id", "date_start"}, breakdowns...),
 		level:      "ad",
 		breakdowns: breakdowns,
@@ -192,6 +267,19 @@ func edge(name, edge string, fs ...[]field) streamDef {
 	return streamDef{name: name, kind: kindEdge, edge: edge, fields: concat(fs...), pk: []string{"id"}}
 }
 
+// effectiveStatuses are the statuses campaigns, adsets and ads are read
+// with: every one but DELETED, which these edges cannot return. Without the
+// filter Meta leaves out ARCHIVED.
+var effectiveStatuses = []string{
+	"ACTIVE", "PAUSED", "PENDING_REVIEW", "DISAPPROVED", "PREAPPROVED", "PENDING_BILLING_INFO",
+	"CAMPAIGN_PAUSED", "ARCHIVED", "ADSET_PAUSED", "IN_PROCESS", "WITH_ISSUES",
+}
+
+// filtersStatus says whether a stream's edge is read with effectiveStatuses.
+func (d streamDef) filtersStatus() bool {
+	return d.kind == kindEdge && d.edge != "adcreatives"
+}
+
 // streamDefs lists every stream in discover order.
 var streamDefs = []streamDef{
 	adInsights(streamAdInsights),
@@ -199,7 +287,7 @@ var streamDefs = []streamDef{
 	adInsights(streamAdInsightsAgeGender, "age", "gender"),
 	adInsights(streamAdInsightsCountry, "country"),
 	adInsights(streamAdInsightsPlatform, "publisher_platform", "platform_position"),
-	adInsights(streamAdInsightsHourly, "hourly_stats_aggregated_by_advertiser_time_zone"),
+	adInsights(streamAdInsightsHourly, hourlyBreakdown),
 	{
 		name: streamAccountSpendDaily,
 		kind: kindInsights,
@@ -219,18 +307,40 @@ var streamDefs = []streamDef{
 			fields(synclet.String, "id", "account_id", "name", "currency", "timezone_name"),
 			fields(synclet.Integer, "account_status"),
 			timeFields("created_time"),
+			minorAmount("spend_cap", "Spending limit of the account; null when it has none", "0"),
+			minorAmount("amount_spent", "Amount spent with respect to spend_cap, or in total without one"),
+			minorAmount("balance", "Bill amount due"),
+			[]field{
+				described(field{name: "disable_reason", typ: synclet.Integer},
+					"Why the account is disabled: 0 none, 1 ads integrity policy, 3 risk payment, and so on, as Meta lists them."),
+				described(ref("business_id", "business{id,name}", "business", "id"), "ID of the business that owns the account."),
+				described(ref("business_name", "business{id,name}", "business", "name"), "Name of the business that owns the account."),
+				described(field{name: "timezone_offset_hours_utc", typ: synclet.Number}, "Offset of the account time zone from UTC, in hours."),
+			},
 		),
 		pk: []string{"id"},
 	},
 	edge(streamCampaigns, "campaigns",
 		fields(synclet.String, "id", "account_id", "name", "status", "effective_status", "objective"),
-		timeFields("created_time", "updated_time")),
+		timeFields("created_time", "updated_time"),
+		budgetFields("campaign"),
+		minorAmount("spend_cap", "Spend cap of the campaign; null when it has none", unsetBudget...),
+		timeFields("start_time", "stop_time")),
 	edge(streamAdSets, "adsets",
 		fields(synclet.String, "id", "account_id", "campaign_id", "name", "status", "effective_status"),
-		timeFields("created_time", "updated_time")),
+		timeFields("created_time", "updated_time"),
+		budgetFields("ad set"),
+		timeFields("start_time", "end_time")),
 	edge(streamAds, "ads",
 		fields(synclet.String, "id", "account_id", "campaign_id", "adset_id", "name", "status", "effective_status"),
-		timeFields("created_time", "updated_time")),
+		timeFields("created_time", "updated_time"),
+		[]field{
+			described(ref("creative_id", "creative{id}", "creative", "id"), "ID of the ad creative."),
+			described(field{name: "ad_review_feedback", typ: synclet.Object},
+				"Review feedback of a rejected ad: global and placement_specific reasons, as Meta sends it."),
+			described(field{name: "issues_info", typ: synclet.Array},
+				"Issues that keep the ad from delivering, as Meta sends them."),
+		}),
 	edge(streamAdCreatives, "adcreatives",
 		fields(synclet.String, "id", "account_id", "name", "title", "body", "object_type", "thumbnail_url")),
 }

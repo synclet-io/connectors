@@ -8,7 +8,14 @@
       "effective_status": "ACTIVE",
       "objective": "OUTCOME_SALES",
       "created_time": "2026-02-01T10:00:00+0000",
-      "updated_time": "2026-10-01T08:30:00+0000"
+      "updated_time": "2026-10-01T08:30:00+0000",
+      "lifetime_budget": "300000",
+      "daily_budget": "0",
+      "budget_remaining": "120000",
+      "spend_cap": "922337203685478",
+      "bid_strategy": "COST_CAP",
+      "start_time": "2026-02-01T10:00:00+0000",
+      "stop_time": "2026-12-31T23:00:00+0900"
     }
   ],
   "paging": {

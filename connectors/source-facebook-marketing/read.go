@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -23,6 +24,8 @@ func (s Source) Read(ctx context.Context, cfg Config, catalog *synclet.Configure
 	clients := make([]*apiClient, len(creds))
 	for i, cr := range creds {
 		clients[i] = s.apiClient(cfg, cr.AccessToken)
+		// A failed log write fails the next record too, which ends the read.
+		clients[i].log = func(msg string) { _ = em.Log(synclet.LogLevelWarn, msg) }
 	}
 	failed := make([]error, len(creds))
 	for _, cs := range catalog.Streams {
@@ -136,7 +139,8 @@ func readAdAccounts(ctx context.Context, c *apiClient, accounts []string, d stre
 		if err := c.get(ctx, "act_"+acct, fieldsQuery(d.requestFields()), &obj); err != nil {
 			return fmt.Errorf("%s: %w", d.name, err)
 		}
-		if err := em.Record(desc, record(d.fields, obj)); err != nil {
+		currency, _ := obj["currency"].(string)
+		if err := em.Record(desc, record(d.fields, obj, currency)); err != nil {
 			return emitted(err)
 		}
 	}
@@ -144,9 +148,27 @@ func readAdAccounts(ctx context.Context, c *apiClient, accounts []string, d stre
 }
 
 func readEdge(ctx context.Context, c *apiClient, accounts []string, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
+	q := fieldsQuery(d.requestFields())
+	if d.filtersStatus() {
+		statuses, err := json.Marshal(effectiveStatuses)
+		if err != nil {
+			return err
+		}
+		q.Set("effective_status", string(statuses))
+	}
 	for _, acct := range accounts {
-		err := c.list(ctx, "act_"+acct+"/"+d.edge, fieldsQuery(d.requestFields()), func(obj map[string]any) error {
-			return emitted(em.Record(desc, record(d.fields, obj)))
+		var currency string
+		if d.hasMinorAmounts() {
+			var obj struct {
+				Currency string `json:"currency"`
+			}
+			if err := c.get(ctx, "act_"+acct, fieldsQuery([]string{"currency"}), &obj); err != nil {
+				return fmt.Errorf("%s: account act_%s currency: %w", d.name, acct, err)
+			}
+			currency = obj.Currency
+		}
+		err := c.list(ctx, "act_"+acct+"/"+d.edge, q, func(obj map[string]any) error {
+			return emitted(em.Record(desc, record(d.fields, obj, currency)))
 		})
 		if err != nil {
 			return fmt.Errorf("%s: %w", d.name, err)
@@ -172,7 +194,7 @@ func (s Source) readBusinessCredits(ctx context.Context, c *apiClient, businesse
 		err := c.list(ctx, biz+"/extendedcredits", fieldsQuery(creditRequestFields), func(obj map[string]any) error {
 			flat := flattenCredit(obj)
 			flat["date_created"] = readAt
-			return emitted(em.Record(desc, record(d.fields, flat)))
+			return emitted(em.Record(desc, record(d.fields, flat, "")))
 		})
 		if err != nil {
 			return fmt.Errorf("%s: business %s: %w", d.name, biz, err)
