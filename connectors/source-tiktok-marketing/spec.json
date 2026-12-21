@@ -37,6 +37,13 @@
         "title": "Include Deleted",
         "type": "boolean"
       },
+      "include_deleted_ads_in_reports": {
+        "default": false,
+        "description": "Ad-level reports leave out ads deleted by the time they are read; with this field a second request per report window reads them.",
+        "order": 6,
+        "title": "Include Deleted Ads In Reports",
+        "type": "boolean"
+      },
       "lookback_days": {
         "default": 3,
         "description": "Days, 0 to 30, before the saved stat_time_day an incremental report read starts again, since TikTok still updates recent days.",

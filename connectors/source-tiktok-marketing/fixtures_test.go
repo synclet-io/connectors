@@ -25,6 +25,9 @@ const (
 	testAdvertiserC = "1000000003"
 	apiPrefix       = "/open_api/v1.3/"
 	reportPath      = "report/integrated/get/"
+	// deletedAdsFiltering is the only filtering an ad-level report request
+	// may carry: the rows of deleted ads.
+	deletedAdsFiltering = `[{"field_name":"ad_status","filter_type":"IN","filter_value":"[\"STATUS_DELETE\"]"}]`
 )
 
 // fixture is a response the fixture server sends instead of its default:
@@ -77,8 +80,10 @@ func (h *hits) of(path string) []apiRequest {
 //   - report/integrated/get/ answers the rows of
 //     testdata/report/<advertiser_id>_<data_level>.json, with
 //     _<dimension> appended for every dimension of the request after the id
-//     but stat_time_day, whose stat_time_day or stat_time_hour is between
-//     start_date and end_date, paged by page and page_size;
+//     but stat_time_day, and _deleted for an ad-level request with
+//     deletedAdsFiltering, whose stat_time_day or stat_time_hour is between
+//     start_date and end_date, paged by page and page_size; an ad-level
+//     request with another filtering fails the test;
 //   - any other path answers testdata/<path>/<advertiser_id>_p<page>.json.
 //
 // overrides[path] replaces the responses of path with its fixtures in order,
@@ -193,6 +198,12 @@ func reportResponse(t *testing.T, q url.Values) []byte {
 		if dim != "stat_time_day" {
 			file += "_" + dim
 		}
+	}
+	if f := q.Get("filtering"); f != "" && q.Get("data_level") == "AUCTION_AD" {
+		if f != deletedAdsFiltering {
+			t.Errorf("ad-level report request with filtering %s", f)
+		}
+		file += "_deleted"
 	}
 	var rows []map[string]any
 	if err := json.Unmarshal(readFixture(t, file), &rows); err != nil {

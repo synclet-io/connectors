@@ -63,6 +63,11 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 					Description:  "Read deleted campaigns, ad groups and ads, and the ad group and campaign report rows of deleted objects. Ad-level reports leave deleted ads out.",
 					PropertyType: typed(booleanType), Default: true, Order: order(5),
 				},
+				"include_deleted_ads_in_reports": {
+					Title:        "Include Deleted Ads In Reports",
+					Description:  "Ad-level reports leave out ads deleted by the time they are read; with this field a second request per report window reads them.",
+					PropertyType: typed(booleanType), Default: false, Order: order(6),
+				},
 			}},
 		},
 	}, nil

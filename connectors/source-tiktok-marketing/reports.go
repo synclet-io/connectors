@@ -98,8 +98,11 @@ func reportRange(cfg Config, saved advertiserState, lastDay time.Time) (since, u
 // windows of up to d.grain.windowDays days, up to tomorrow (UTC): a report day is a
 // day of the advertiser's time zone, which can be ahead of UTC. A window
 // refused with code 40067 on its first page is halved; on a later page, whose
-// earlier rows are already emitted, it fails the stream. An incremental read
-// saves the state of every advertiser after each window.
+// earlier rows are already emitted, it fails the stream. With
+// include_deleted_ads_in_reports, a window of an ad-level report is read again
+// with the deleted ads filter once the first request has succeeded; any
+// error of that request fails the stream. An incremental read saves the state
+// of every advertiser after each window.
 func (s Source) readReport(ctx context.Context, c *apiClient, cfg Config, d streamDef, cs synclet.ConfiguredStream, state *synclet.InputState, em *synclet.Emitter) error {
 	desc := cs.Stream.Descriptor()
 	incremental := cs.SyncMode == synclet.SyncModeIncremental
@@ -115,6 +118,13 @@ func (s Source) readReport(ctx context.Context, c *apiClient, cfg Config, d stre
 	if err != nil {
 		return err
 	}
+	var deleted string
+	if d.deletedAds && cfg.IncludeDeletedAdsInReports {
+		if deleted, err = statusFiltering("ad_status", "STATUS_DELETE"); err != nil {
+			return err
+		}
+	}
+	emit := func(rec map[string]any) error { return em.Record(desc, rec) }
 	for _, adv := range cfg.advertisers() {
 		since, until, err := reportRange(cfg, st.Advertisers[adv], lastDay)
 		if err != nil {
@@ -124,9 +134,7 @@ func (s Source) readReport(ctx context.Context, c *apiClient, cfg Config, d stre
 		for start := since; !start.After(until); {
 			end := minTime(start.AddDate(0, 0, days-1), until)
 			first, last := start.Format(dateLayout), end.Format(dateLayout)
-			err := readWindow(ctx, c, d, adv, filtering, first, last, func(rec map[string]any) error {
-				return em.Record(desc, rec)
-			})
+			err := readWindow(ctx, c, d, adv, filtering, first, last, emit)
 			var ae *apiError
 			var later *laterPageError
 			if errors.As(err, &ae) && ae.code == codeDateRange && days > 1 && !errors.As(err, &later) {
@@ -135,6 +143,11 @@ func (s Source) readReport(ctx context.Context, c *apiClient, cfg Config, d stre
 			}
 			if err != nil {
 				return fmt.Errorf("%s: advertiser %s %s..%s: %w", d.name, adv, first, last, err)
+			}
+			if deleted != "" {
+				if err := readWindow(ctx, c, d, adv, deleted, first, last, emit); err != nil {
+					return fmt.Errorf("%s: advertiser %s %s..%s: deleted ads: %w", d.name, adv, first, last, err)
+				}
 			}
 			if incremental {
 				st.Advertisers[adv] = advertiserState{StatTimeDay: last}
@@ -156,8 +169,14 @@ func reportFiltering(d streamDef, includeDeleted bool) (string, error) {
 	if !includeDeleted || d.statusFilter == "" {
 		return "", nil
 	}
+	return statusFiltering(d.statusFilter, "STATUS_ALL")
+}
+
+// statusFiltering returns the filtering parameter that keeps the rows whose
+// status field is status.
+func statusFiltering(field, status string) (string, error) {
 	b, err := json.Marshal([]map[string]string{{
-		"field_name": d.statusFilter, "filter_type": "IN", "filter_value": jsonList("STATUS_ALL"),
+		"field_name": field, "filter_type": "IN", "filter_value": jsonList(status),
 	}})
 	return string(b), err
 }

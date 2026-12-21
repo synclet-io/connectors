@@ -1,0 +1,27 @@
+[
+  {
+    "dimensions": {
+      "ad_id": "1820000000000009",
+      "stat_time_day": "2026-08-01 00:00:00",
+      "country_code": "US"
+    },
+    "metrics": {
+      "campaign_id": "1800000000000001",
+      "campaign_name": "Example Campaign A",
+      "adgroup_id": "1810000000000001",
+      "adgroup_name": "Example Ad Group A",
+      "ad_name": "Example Deleted Ad A9",
+      "spend": "3.00",
+      "impressions": "1200",
+      "clicks": "24",
+      "ctr": "2.00",
+      "cpc": "0.50",
+      "cpm": "10.00",
+      "reach": "960",
+      "frequency": "1.25",
+      "conversion": "1",
+      "cost_per_conversion": "12.00",
+      "conversion_rate": "4.17"
+    }
+  }
+]

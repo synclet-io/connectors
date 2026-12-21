@@ -412,3 +412,177 @@ func TestReportAudience(t *testing.T) {
 		})
 	}
 }
+
+// deletedAdID is the ad of the _deleted report fixtures.
+const deletedAdID = "1820000000000009"
+
+// adLevelReports are the report streams that read deleted ads with
+// include_deleted_ads_in_reports.
+var adLevelReports = []string{
+	streamAdsReportDaily, streamAdsReportByCountry, streamAdsReportHourly, streamAdsAudienceReport, streamAdsAudienceReportByPlatform,
+}
+
+// deletedAdsConfig reads advertiser A from 2026-08-01 to end, with
+// include_deleted_ads_in_reports set to on.
+func deletedAdsConfig(t *testing.T, end string, on bool) json.RawMessage {
+	return testConfig(t, func(c *Config) {
+		onlyAdvertiserA(c)
+		c.EndDate = end
+		c.IncludeDeletedAdsInReports = on
+	})
+}
+
+// withoutFiltering returns q without its filtering parameter.
+func withoutFiltering(q map[string][]string) map[string][]string {
+	out := map[string][]string{}
+	for k, v := range q {
+		if k != "filtering" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func TestReportDeletedAds(t *testing.T) {
+	dateRange := fixture{file: "errors/40067"}
+
+	for _, stream := range adLevelReports {
+		t.Run(stream+" reads each window again with the deleted ads filter", func(t *testing.T) {
+			srv, h := fixtureServer(t, nil)
+			src, _ := testSource(srv)
+			out := runRead(t, src, deletedAdsConfig(t, "2026-08-02", true), configured(t, src, synclet.SyncModeIncremental, stream), nil)
+			require.NoError(t, out.Err)
+
+			reqs := h.of(reportPath)
+			wantWindows := []string{"2026-08-01..2026-08-02", "2026-08-01..2026-08-02"}
+			if stream == streamAdsReportHourly {
+				wantWindows = []string{"2026-08-01..2026-08-01", "2026-08-01..2026-08-01", "2026-08-02..2026-08-02", "2026-08-02..2026-08-02"}
+			}
+			assert.Equal(t, wantWindows, windows(h, testAdvertiserA))
+			for i := 0; i+1 < len(reqs); i += 2 {
+				first, second := reqs[i].query, reqs[i+1].query
+				assert.NotContains(t, first, "filtering")
+				assert.Equal(t, deletedAdsFiltering, second.Get("filtering"))
+				assert.Equal(t, withoutFiltering(first), withoutFiltering(second), "the same request but its filtering")
+			}
+
+			var deleted int
+			lastDeleted := -1
+			for i, m := range out.Messages {
+				if m.Type != synclet.MessageTypeRecord {
+					continue
+				}
+				var rec map[string]any
+				require.NoError(t, json.Unmarshal(m.Record.Data, &rec))
+				if rec["ad_id"] == deletedAdID {
+					deleted++
+					lastDeleted = i
+				}
+			}
+			assert.Equal(t, 1, deleted, "the row of the deleted ad is emitted")
+
+			states := out.States()
+			require.Len(t, states, len(wantWindows)/2, "one state per window")
+			assert.JSONEq(t, `{"advertisers":{"1000000001":{"stat_time_day":"2026-08-02"}}}`, string(states[len(states)-1].Stream.StreamState))
+			firstState := slices.IndexFunc(out.Messages, func(m synclet.Message) bool { return m.Type == synclet.MessageTypeState })
+			assert.Less(t, lastDeleted, firstState, "the window is saved after its second request")
+		})
+
+		for name, on := range map[string]*bool{"without the field": nil, "with false": new(bool)} {
+			t.Run(stream+" "+name+" sends one request per window", func(t *testing.T) {
+				srv, h := fixtureServer(t, nil)
+				src, _ := testSource(srv)
+				cfg := deletedAdsConfig(t, "2026-08-02", on != nil && *on)
+				if on == nil {
+					var m map[string]any
+					require.NoError(t, json.Unmarshal(cfg, &m))
+					require.NotContains(t, m, "include_deleted_ads_in_reports")
+				}
+				out := runRead(t, src, cfg, configured(t, src, synclet.SyncModeIncremental, stream), nil)
+				require.NoError(t, out.Err)
+				want := []string{"2026-08-01..2026-08-02"}
+				if stream == streamAdsReportHourly {
+					want = []string{"2026-08-01..2026-08-01", "2026-08-02..2026-08-02"}
+				}
+				assert.Equal(t, want, windows(h, testAdvertiserA))
+				for _, r := range h.of(reportPath) {
+					assert.NotContains(t, r.query, "filtering")
+				}
+				for _, r := range records(t, out, stream) {
+					assert.NotEqual(t, deletedAdID, r["ad_id"])
+				}
+			})
+		}
+	}
+
+	t.Run("an empty second response keeps the rows of the first and saves the window", func(t *testing.T) {
+		srv, h := fixtureServer(t, nil)
+		src, _ := testSource(srv)
+		cfg := testConfig(t, func(c *Config) {
+			c.AdvertiserIDs = []string{testAdvertiserB}
+			c.EndDate = "2026-08-30"
+			c.IncludeDeletedAdsInReports = true
+		})
+		out := runRead(t, src, cfg, configured(t, src, synclet.SyncModeIncremental, streamAdsReportDaily), nil)
+		require.NoError(t, out.Err)
+		assert.Len(t, h.of(reportPath), 2)
+		assert.NotEmpty(t, records(t, out, streamAdsReportDaily))
+		states := out.States()
+		require.Len(t, states, 1)
+		assert.JSONEq(t, `{"advertisers":{"1000000002":{"stat_time_day":"2026-08-30"}}}`, string(states[0].Stream.StreamState))
+	})
+
+	t.Run("an error of the second request fails the stream without saving the window", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{reportPath: {{}, {file: "errors/40002"}}})
+		src, _ := testSource(srv)
+		out := runRead(t, src, deletedAdsConfig(t, "2026-08-30", true), configured(t, src, synclet.SyncModeIncremental, streamAdsReportDaily), nil)
+		require.EqualError(t, out.Err, "ads_report_daily: advertiser 1000000001 2026-08-01..2026-08-30: deleted ads: "+
+			"tiktok report/integrated/get/: code 40002: Invalid parameter: data_level is not supported.")
+		assert.Len(t, h.of(reportPath), 2)
+		assert.Empty(t, out.States())
+	})
+
+	t.Run("40067 on the first page of the first request halves the window, both requests read each half", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{reportPath: {dateRange, {}}})
+		src, _ := testSource(srv)
+		out := runRead(t, src, deletedAdsConfig(t, "2026-08-30", true), configured(t, src, synclet.SyncModeIncremental, streamAdsReportDaily), nil)
+		require.NoError(t, out.Err)
+		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-01..2026-08-15", "2026-08-01..2026-08-15",
+			"2026-08-16..2026-08-30", "2026-08-16..2026-08-30"}, windows(h, testAdvertiserA))
+		var filters []string
+		for _, r := range h.of(reportPath) {
+			filters = append(filters, r.query.Get("filtering"))
+		}
+		assert.Equal(t, []string{"", "", deletedAdsFiltering, "", deletedAdsFiltering}, filters)
+		assert.Len(t, out.States(), 2)
+	})
+
+	t.Run("40067 on the second request fails the stream without halving", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{reportPath: {{}, dateRange}})
+		src, _ := testSource(srv)
+		out := runRead(t, src, deletedAdsConfig(t, "2026-08-30", true), configured(t, src, synclet.SyncModeIncremental, streamAdsReportDaily), nil)
+		require.EqualError(t, out.Err, "ads_report_daily: advertiser 1000000001 2026-08-01..2026-08-30: deleted ads: "+
+			"tiktok report/integrated/get/: code 40067: The date range of the report is too long.")
+		assert.Equal(t, []string{"2026-08-01..2026-08-30", "2026-08-01..2026-08-30"}, windows(h, testAdvertiserA))
+		assert.Empty(t, out.States())
+	})
+
+	for _, stream := range []string{streamAdGroupsReportDaily, streamCampaignsReportDaily, streamAdvertisersReportDaily} {
+		t.Run(stream+" sends the same requests with the field", func(t *testing.T) {
+			queries := func(on bool) []map[string][]string {
+				srv, h := fixtureServer(t, nil)
+				src, _ := testSource(srv)
+				out := runRead(t, src, deletedAdsConfig(t, "", on), configured(t, src, synclet.SyncModeIncremental, stream), nil)
+				require.NoError(t, out.Err)
+				var qs []map[string][]string
+				for _, r := range h.of(reportPath) {
+					qs = append(qs, r.query)
+				}
+				return qs
+			}
+			off := queries(false)
+			require.NotEmpty(t, off)
+			assert.Equal(t, off, queries(true))
+		})
+	}
+}
