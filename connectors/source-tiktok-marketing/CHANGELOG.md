@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.3](https://github.com/synclet-io/connectors/compare/source-tiktok-marketing-v0.2.2...source-tiktok-marketing-v0.2.3) (2026-12-21)
+
+
+### Features
+
+* **source-tiktok-marketing:** Airbyte metric sets, ad audience reports ([c4f2183](https://github.com/synclet-io/connectors/commit/c4f2183d648966929246dec758ec40a41657577e))
+* **source-tiktok-marketing:** Airbyte metric sets, ad audience reports ([4602764](https://github.com/synclet-io/connectors/commit/46027642765e6d02e5d90284173df6016593647e))
+
 ## [0.2.2](https://github.com/synclet-io/connectors/compare/source-tiktok-marketing-v0.2.1...source-tiktok-marketing-v0.2.2) (2026-12-18)
 
 
