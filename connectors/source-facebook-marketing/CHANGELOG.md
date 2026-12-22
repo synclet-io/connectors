@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.5](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.4...source-facebook-marketing-v0.2.5) (2026-12-22)
+
+
+### Features
+
+* **source-facebook-marketing:** ad_insights_window stream ([#92](https://github.com/synclet-io/connectors/issues/92)) ([32d906b](https://github.com/synclet-io/connectors/commit/32d906bc12cd24681bdcc7c6990442ddd757bd0e))
+
 ## [0.2.4](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.3...source-facebook-marketing-v0.2.4) (2026-12-21)
 
 
