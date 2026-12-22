@@ -20,6 +20,7 @@ const (
 	streamAdInsightsCountry   = "ad_insights_country"
 	streamAdInsightsPlatform  = "ad_insights_platform"
 	streamAdInsightsHourly    = "ad_insights_hourly"
+	streamAdInsightsWindow    = "ad_insights_window"
 	streamAccountSpendDaily   = "account_spend_daily"
 	streamBusinessCredits     = "business_extended_credits"
 	streamAdAccounts          = "ad_accounts"
@@ -73,11 +74,16 @@ type streamDef struct {
 	// level and breakdowns are the insights request of a kindInsights stream.
 	level      string
 	breakdowns []string
+	// window marks a kindInsights stream read as one row for the last
+	// window_days days instead of a row for each day.
+	window bool
 	// edge is the ad account edge a kindEdge stream lists.
 	edge string
 }
 
-func (d streamDef) incremental() bool { return d.kind == kindInsights || d.kind == kindActivities }
+func (d streamDef) incremental() bool {
+	return (d.kind == kindInsights && !d.window) || d.kind == kindActivities
+}
 
 // cursorField is the source-defined cursor of an incremental stream.
 func (d streamDef) cursorField() string {
@@ -88,12 +94,12 @@ func (d streamDef) cursorField() string {
 }
 
 // requestFields returns the fields a request asks the API for: every schema
-// field but the breakdowns and date_start, which the API adds on its own, and
-// the fields the connector computes.
+// field but the breakdowns, date_start and date_stop, which the API adds on
+// its own, and the fields the connector computes.
 func (d streamDef) requestFields() []string {
 	var names []string
 	for _, f := range d.fields {
-		if f.derived || f.name == "date_start" || slices.Contains(d.breakdowns, f.name) {
+		if f.derived || f.name == "date_start" || f.name == "date_stop" || slices.Contains(d.breakdowns, f.name) {
 			continue
 		}
 		r := f.request
@@ -243,6 +249,30 @@ func adInsights(name string, breakdowns ...string) streamDef {
 	}
 }
 
+// windowDescriptions describe the fields of ad_insights_window that differ
+// from those of ad_insights: people are counted once for the whole window.
+var windowDescriptions = map[string]string{
+	"date_start":                "First day of the window, YYYY-MM-DD.",
+	"reach":                     "People who saw the ad at least once in the whole window, not a sum of days.",
+	"unique_clicks":             "People who clicked the ad in the whole window, not a sum of days.",
+	"unique_inline_link_clicks": "People who clicked a link of the ad in the whole window, not a sum of days.",
+	"unique_outbound_clicks":    "People who clicked a link of the ad that leads off Meta in the whole window, not a sum of days.",
+}
+
+// adInsightsWindow is ad_insights with one row per ad for the whole window.
+func adInsightsWindow() streamDef {
+	d := adInsights(streamAdInsightsWindow)
+	d.window = true
+	d.fields = slices.Clone(d.fields)
+	for i, f := range d.fields {
+		if desc, ok := windowDescriptions[f.name]; ok {
+			d.fields[i].desc = desc
+		}
+	}
+	d.fields = append(d.fields, described(field{name: "date_stop", typ: synclet.String}, "Last day of the window, YYYY-MM-DD."))
+	return d
+}
+
 // creditAmountPrefixes are the CurrencyAmount fields of an extended credit;
 // each becomes four flat fields.
 var creditAmountPrefixes = []string{"balance", "credit_available", "online_max_balance", "max_balance", "allocated_amount"}
@@ -319,6 +349,7 @@ var streamDefs = []streamDef{
 	adInsights(streamAdInsightsCountry, "country"),
 	adInsights(streamAdInsightsPlatform, "publisher_platform", "platform_position"),
 	adInsights(streamAdInsightsHourly, hourlyBreakdown),
+	adInsightsWindow(),
 	{
 		name: streamAccountSpendDaily,
 		kind: kindInsights,

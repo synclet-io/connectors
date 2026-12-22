@@ -76,10 +76,15 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 					Description:  "Days before the saved date_start an incremental insights read starts again, since Meta still changes insights for about 28 days.",
 					PropertyType: typed(synclet.Integer), Default: defaultLookbackDays, Order: order(3),
 				},
+				"window_days": {
+					Title:        "Window Days",
+					Description:  "Days of the ad_insights_window window, today included, at least 1; the default 8 is 7 full days and today.",
+					PropertyType: typed(synclet.Integer), Default: defaultWindowDays, Order: order(4),
+				},
 				"graph_api_base_url": {
 					Title:        "Graph API Base URL",
 					Description:  "Replaces https://graph.facebook.com, for example to send requests through a proxy; the API version path is appended.",
-					PropertyType: typed(synclet.String), Order: order(4),
+					PropertyType: typed(synclet.String), Order: order(5),
 				},
 				"graph_api_headers": {
 					Title:        "Extra Request Headers",
@@ -93,7 +98,7 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 							"value": map[string]any{"type": "string", "airbyte_secret": true},
 						},
 					},
-					Order: order(5),
+					Order: order(6),
 				},
 			}},
 		},

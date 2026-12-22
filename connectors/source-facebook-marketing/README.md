@@ -23,6 +23,7 @@ every few months and retires each about two years later; bump the constant and r
 | `start_date` | yes | First day of the insights streams and `activities`, `YYYY-MM-DD` |
 | `end_date` | no | Last day of the insights streams and `activities`; empty reads up to today |
 | `lookback_days` | no | Days before the saved `date_start` an incremental read starts again (default 28) |
+| `window_days` | no | Days of the `ad_insights_window` window, today included, at least 1 (default 8: 7 full days and today) |
 | `graph_api_base_url` | no | Replaces `https://graph.facebook.com`, for example a proxy; `/v26.0/` is appended |
 | `graph_api_headers` | no | Extra headers for every request, `[{"name": "...", "value": "..."}]` |
 
@@ -87,6 +88,7 @@ of each, are read one after another.
 | `ad_insights_country` | same, breakdown `country` | full refresh, incremental | + `country` |
 | `ad_insights_platform` | same, breakdowns `publisher_platform,platform_position` | full refresh, incremental | + `publisher_platform`, `platform_position` |
 | `ad_insights_hourly` | same, breakdown `hourly_stats_aggregated_by_advertiser_time_zone` | full refresh, incremental | + that field |
+| `ad_insights_window` | insights, level `ad`, `time_increment=all_days`, the last `window_days` days | full refresh | `account_id`, `ad_id`, `date_start` |
 | `account_spend_daily` | insights, level `account` | full refresh, incremental | `account_id`, `date_start` |
 | `business_extended_credits` | `<business_id>/extendedcredits` | full refresh | `id` |
 | `ad_accounts` | `act_<id>` | full refresh | `id` |
@@ -142,6 +144,17 @@ return deleted objects, so a deleted object keeps the last status read in an app
 Meta still changes insights for about 28 days, and breakdowns older than 13 months lose `reach` and
 `frequency`.
 
+## Insights window
+
+`ad_insights_window` has the fields of `ad_insights` and `date_stop`, one row per ad with impressions
+in the window: `date_start` and `date_stop` are its first and last day. Every metric is for the whole
+window. `reach` and the `unique_*` metrics are not a sum of days: they count a person once, while
+adding up the days of `ad_insights` counts the same person on every day.
+
+The window ends today (UTC), or at `end_date` when that is earlier, and starts `window_days` - 1 days
+before its end, never before `start_date`. `lookback_days` does not apply. Every sync reads the window
+again and saves no state; with the `overwrite` destination mode the table holds the current window only.
+
 ## Activities
 
 `activities` reads the activity log of each ad account: changes of the account, its campaigns, ad
@@ -177,7 +190,8 @@ are dropped.
 ## Insights reports
 
 Each insights stream creates one asynchronous report job per account (`POST act_<id>/insights` with
-`level`, `time_increment=1`, `time_range`, `fields` and `breakdowns`), polls it every 2 seconds until
+`level`, `time_increment` (`all_days` for `ad_insights_window`, else `1`), `time_range`, `fields` and
+`breakdowns`), polls it every 2 seconds until
 `async_status` is `Job Completed` with `async_percent_completion` 100, then pages its rows; Meta may still
 answer those pages with error 2637 (`The adreport job is not completed yet`) for a while, and such a
 page is requested again like a transient error. A `Job Failed` or `Job Skipped` job, or one
@@ -188,7 +202,7 @@ Rows outside the requested range are dropped.
 
 ## Incremental sync
 
-The insights streams use the source-defined cursor `date_start` and keep one entry per account:
+The insights streams but `ad_insights_window` use the source-defined cursor `date_start` and keep one entry per account:
 
 ```json
 {"accounts": {"1234567890": {"date_start": "2026-10-17"}}}
@@ -231,11 +245,13 @@ reported as an invalid or expired access token.
 This connector replaces an earlier private Airbyte connector; its stream names, keys, cursors and
 fields are kept (`TestCatalogParity` pins them). It differs in:
 
-- `lookback_days` (default 28) applies to every insights stream; the earlier connector re-read 30 days
+- `lookback_days` (default 28) applies to every incremental insights stream; the earlier connector re-read 30 days
   on `account_spend_daily` only;
 - `start_date` is required;
-- numeric strings are emitted as numbers, and only schema fields are emitted (no `date_stop`);
+- numeric strings are emitted as numbers, and only schema fields are emitted (`date_stop` only in
+  `ad_insights_window`);
 - the token travels in the `Authorization` header;
 - state is saved after each account;
 - the streams `ad_accounts`, `campaigns`, `adsets`, `ads` and `ad_creatives` are added;
+- the stream `ad_insights_window` is added;
 - the ad-level insights streams but `ad_insights_hourly` add `reach`.
