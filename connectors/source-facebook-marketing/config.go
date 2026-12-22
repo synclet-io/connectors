@@ -11,6 +11,7 @@ import (
 const (
 	dateLayout          = "2006-01-02"
 	defaultLookbackDays = 28
+	defaultWindowDays   = 8
 )
 
 // Header is an extra HTTP header sent with every Graph API request.
@@ -51,6 +52,7 @@ type Config struct {
 	StartDate       string       `json:"start_date"`
 	EndDate         string       `json:"end_date"`
 	LookbackDays    *int         `json:"lookback_days"`
+	WindowDays      *int         `json:"window_days"`
 	GraphAPIBaseURL string       `json:"graph_api_base_url"`
 	GraphAPIHeaders []Header     `json:"graph_api_headers"`
 }
@@ -114,6 +116,9 @@ func (c Config) validate() error {
 	if c.LookbackDays != nil && *c.LookbackDays < 0 {
 		errs = append(errs, fmt.Errorf("lookback_days %d is negative", *c.LookbackDays))
 	}
+	if c.WindowDays != nil && *c.WindowDays < 1 {
+		errs = append(errs, fmt.Errorf("window_days %d is less than 1", *c.WindowDays))
+	}
 	if c.GraphAPIBaseURL != "" {
 		u, err := url.Parse(c.GraphAPIBaseURL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -142,6 +147,14 @@ func (c Config) lookback() int {
 		return defaultLookbackDays
 	}
 	return *c.LookbackDays
+}
+
+// window returns the days of the ad_insights_window window, today included.
+func (c Config) window() int {
+	if c.WindowDays == nil {
+		return defaultWindowDays
+	}
+	return *c.WindowDays
 }
 
 // start returns start_date as a UTC day.

@@ -62,7 +62,7 @@
       },
       "graph_api_base_url": {
         "description": "Replaces https://graph.facebook.com, for example to send requests through a proxy; the API version path is appended.",
-        "order": 4,
+        "order": 5,
         "title": "Graph API Base URL",
         "type": "string"
       },
@@ -84,7 +84,7 @@
           ],
           "type": "object"
         },
-        "order": 5,
+        "order": 6,
         "title": "Extra Request Headers",
         "type": "array"
       },
@@ -104,6 +104,13 @@
         "order": 1,
         "title": "Start Date",
         "type": "string"
+      },
+      "window_days": {
+        "default": 8,
+        "description": "Days of the ad_insights_window window, today included, at least 1; the default 8 is 7 full days and today.",
+        "order": 4,
+        "title": "Window Days",
+        "type": "integer"
       }
     },
     "required": [

@@ -73,6 +73,9 @@ func runID(acct string, form url.Values) string {
 	if b := form.Get("breakdowns"); b != "" {
 		parts = append(parts, strings.Split(b, ",")...)
 	}
+	if inc := form.Get("time_increment"); inc != "1" {
+		parts = append(parts, inc)
+	}
 	return strings.Join(parts, "-")
 }
 

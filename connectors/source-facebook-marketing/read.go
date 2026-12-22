@@ -36,7 +36,7 @@ func (s Source) Read(ctx context.Context, cfg Config, catalog *synclet.Configure
 		}
 		// The state of an incremental stream is shared by every credential.
 		var st incrementalState
-		if cs.SyncMode == synclet.SyncModeIncremental {
+		if d.incremental() && cs.SyncMode == synclet.SyncModeIncremental {
 			var err error
 			if st, err = loadIncrementalState(d, desc, state); err != nil {
 				return err

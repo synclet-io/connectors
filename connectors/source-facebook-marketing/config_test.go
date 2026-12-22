@@ -10,7 +10,7 @@ import (
 )
 
 func TestConfigValidate(t *testing.T) {
-	neg := -1
+	zero, neg := 0, -1
 	valid := func(edit func(*Config)) Config {
 		c := Config{Credentials: []Credential{{AccessToken: "x", AccountIDs: []string{"act_123", "456"}}}, StartDate: "2026-01-31"}
 		if edit != nil {
@@ -31,6 +31,8 @@ func TestConfigValidate(t *testing.T) {
 		{name: "bad end_date", cfg: valid(func(c *Config) { c.EndDate = "2026-02-30" }), err: `end_date "2026-02-30" is not a YYYY-MM-DD date`},
 		{name: "end before start", cfg: valid(func(c *Config) { c.EndDate = "2026-01-30" }), err: "end_date 2026-01-30 is before start_date 2026-01-31"},
 		{name: "negative lookback", cfg: valid(func(c *Config) { c.LookbackDays = &neg }), err: "lookback_days -1 is negative"},
+		{name: "zero window", cfg: valid(func(c *Config) { c.WindowDays = &zero }), err: "window_days 0 is less than 1"},
+		{name: "negative window", cfg: valid(func(c *Config) { c.WindowDays = &neg }), err: "window_days -1 is less than 1"},
 		{name: "bad base URL", cfg: valid(func(c *Config) { c.GraphAPIBaseURL = "graph.example.com" }), err: "graph_api_base_url"},
 		{name: "account listed twice", cfg: valid(func(c *Config) { c.Credentials[0].AccountIDs = []string{"act_123", "123"} }), err: "credentials[0]: ad account act_123 is listed twice"},
 		{name: "header without name", cfg: valid(func(c *Config) { c.GraphAPIHeaders = []Header{{Value: "v"}} }), err: "graph_api_headers[0] has no name"},
@@ -101,6 +103,7 @@ func TestConfigCredentials(t *testing.T) {
 	assert.Equal(t, `credentials "a"`, Credential{Name: "a"}.label(0))
 	assert.Equal(t, "credentials[1]", Credential{}.label(1))
 	assert.Equal(t, defaultLookbackDays, Config{}.lookback())
+	assert.Equal(t, 8, Config{}.window())
 }
 
 func TestConfigWithoutCredentials(t *testing.T) {

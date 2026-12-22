@@ -88,6 +88,29 @@ func insightsRange(cfg Config, saved accountState, today time.Time) (since, unti
 	return since, until, nil
 }
 
+// insightsWindow returns the days ad_insights_window reads: window_days days
+// up to today, or up to end_date when that is earlier, never before
+// start_date.
+func insightsWindow(cfg Config, today time.Time) (since, until time.Time, err error) {
+	start, err := cfg.start()
+	if err != nil {
+		return since, until, err
+	}
+	end, err := cfg.end()
+	if err != nil {
+		return since, until, err
+	}
+	until = today
+	if !end.IsZero() && end.Before(until) {
+		until = end
+	}
+	since = until.AddDate(0, 0, 1-cfg.window())
+	if since.Before(start) {
+		since = start
+	}
+	return since, until, nil
+}
+
 // readInsights reads an insights stream for accounts, one at a time. st is
 // the state of an incremental read, saved with every account after each
 // account; it is nil for a full refresh.
@@ -98,7 +121,13 @@ func (s Source) readInsights(ctx context.Context, c *apiClient, cfg Config, acco
 		if st != nil {
 			saved = st.Accounts[acct]
 		}
-		since, until, err := insightsRange(cfg, saved, today)
+		var since, until time.Time
+		var err error
+		if d.window {
+			since, until, err = insightsWindow(cfg, today)
+		} else {
+			since, until, err = insightsRange(cfg, saved, today)
+		}
 		if err != nil {
 			return synclet.ConfigError(fmt.Errorf("%s: account act_%s: %w", d.name, acct, err))
 		}
@@ -165,9 +194,13 @@ func (s Source) runJob(ctx context.Context, c *apiClient, d streamDef, acct, sin
 	if err != nil {
 		return "", "", err
 	}
+	increment := "1"
+	if d.window {
+		increment = "all_days"
+	}
 	form := url.Values{
 		"level":          {d.level},
-		"time_increment": {"1"},
+		"time_increment": {increment},
 		"time_range":     {string(timeRange)},
 		"fields":         {strings.Join(d.requestFields(), ",")},
 	}
