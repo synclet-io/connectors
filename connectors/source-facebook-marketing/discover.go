@@ -221,15 +221,19 @@ func budgetFields(level string) []field {
 // hourlyBreakdown is the breakdown of ad_insights_hourly.
 const hourlyBreakdown = "hourly_stats_aggregated_by_advertiser_time_zone"
 
+// videoFields are the video metrics of the insights streams.
+var videoFields = fields(synclet.Array, "video_play_actions",
+	"video_avg_time_watched_actions", "video_continuous_2_sec_watched_actions",
+	"video_p25_watched_actions", "video_p50_watched_actions", "video_p75_watched_actions", "video_p100_watched_actions")
+
 // adInsightsFields are the fields of ad_insights and its breakdown streams.
 var adInsightsFields = concat(
 	fields(synclet.String, "account_id", "campaign_id", "campaign_name", "adset_id", "adset_name", "ad_id", "ad_name"),
 	fields(synclet.String, "date_start"),
 	fields(synclet.Number, "spend"),
 	fields(synclet.Integer, "clicks", "unique_clicks", "impressions", "unique_inline_link_clicks", "inline_link_clicks"),
-	fields(synclet.Array, "cost_per_thruplay", "actions", "unique_outbound_clicks", "video_play_actions",
-		"video_avg_time_watched_actions", "video_continuous_2_sec_watched_actions",
-		"video_p25_watched_actions", "video_p50_watched_actions", "video_p75_watched_actions", "video_p100_watched_actions"),
+	fields(synclet.Array, "cost_per_thruplay", "actions", "unique_outbound_clicks"),
+	videoFields,
 )
 
 func adInsights(name string, breakdowns ...string) streamDef {
@@ -357,6 +361,18 @@ var streamDefs = []streamDef{
 			fields(synclet.String, "account_id", "account_currency"),
 			fields(synclet.String, "date_start"),
 			fields(synclet.Number, "spend"),
+			fields(synclet.Integer, "impressions", "clicks", "inline_link_clicks"),
+			[]field{
+				described(field{name: "reach", typ: synclet.Integer},
+					"People who saw any ad of the account at least once on the day."),
+				described(field{name: "frequency", typ: synclet.Number},
+					"Average number of times each person saw an ad of the account on the day."),
+				described(field{name: "cpc", typ: synclet.Number}, "Average cost of a click (all), in the account currency."),
+				described(field{name: "cpm", typ: synclet.Number}, "Average cost of 1,000 impressions, in the account currency."),
+				described(field{name: "ctr", typ: synclet.Number}, "Clicks (all) as a percentage of impressions."),
+			},
+			fields(synclet.Array, "outbound_clicks", "actions", "action_values"),
+			videoFields,
 		),
 		pk:    []string{"account_id", "date_start"},
 		level: "account",
