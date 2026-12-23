@@ -2,7 +2,7 @@
   "$schema": "../../schema/meta.schema.json",
   "name": "Facebook Marketing",
   "connector_type": "source",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "release_stage": "alpha",
   "support_level": "community",
   "source_type": "api",
