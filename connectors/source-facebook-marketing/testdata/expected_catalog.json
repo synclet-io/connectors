@@ -659,11 +659,70 @@
         "account_id": {
           "type": "string"
         },
+        "action_values": {
+          "type": "array"
+        },
+        "actions": {
+          "type": "array"
+        },
+        "clicks": {
+          "type": "integer"
+        },
+        "cpc": {
+          "description": "Average cost of a click (all), in the account currency.",
+          "type": "number"
+        },
+        "cpm": {
+          "description": "Average cost of 1,000 impressions, in the account currency.",
+          "type": "number"
+        },
+        "ctr": {
+          "description": "Clicks (all) as a percentage of impressions.",
+          "type": "number"
+        },
         "date_start": {
           "type": "string"
         },
+        "frequency": {
+          "description": "Average number of times each person saw an ad of the account on the day.",
+          "type": "number"
+        },
+        "impressions": {
+          "type": "integer"
+        },
+        "inline_link_clicks": {
+          "type": "integer"
+        },
+        "outbound_clicks": {
+          "type": "array"
+        },
+        "reach": {
+          "description": "People who saw any ad of the account at least once on the day.",
+          "type": "integer"
+        },
         "spend": {
           "type": "number"
+        },
+        "video_avg_time_watched_actions": {
+          "type": "array"
+        },
+        "video_continuous_2_sec_watched_actions": {
+          "type": "array"
+        },
+        "video_p100_watched_actions": {
+          "type": "array"
+        },
+        "video_p25_watched_actions": {
+          "type": "array"
+        },
+        "video_p50_watched_actions": {
+          "type": "array"
+        },
+        "video_p75_watched_actions": {
+          "type": "array"
+        },
+        "video_play_actions": {
+          "type": "array"
         }
       },
       "sync_modes": [

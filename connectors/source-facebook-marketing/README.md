@@ -102,7 +102,13 @@ The ad-level insights streams carry ids and names of the campaign, ad set and ad
 `unique_clicks`, `impressions`, `inline_link_clicks`, `unique_inline_link_clicks`, and the action
 arrays `actions`, `cost_per_thruplay`, `unique_outbound_clicks` and the video watch actions; all
 but `ad_insights_hourly` also carry `reach`, which Meta does not compute with hourly breakdowns (it
-sends 0). `account_spend_daily` carries `account_id`, `account_currency`, `date_start` and `spend`.
+sends 0).
+
+`account_spend_daily` has one row per account and day: `account_id`, `account_currency`, `date_start`,
+`spend`, `impressions`, `clicks`, `inline_link_clicks`, `reach`, `frequency`, `cpc`, `cpm`, `ctr`, the
+action arrays `outbound_clicks`, `actions` and `action_values`, and the video watch actions of the
+ad-level streams. `reach` counts a person once a day for the whole account, so it is not the sum of the
+`reach` of its ads.
 
 The entity streams carry, besides ids, names, `created_time` and `updated_time`:
 
@@ -254,4 +260,5 @@ fields are kept (`TestCatalogParity` pins them). It differs in:
 - state is saved after each account;
 - the streams `ad_accounts`, `campaigns`, `adsets`, `ads` and `ad_creatives` are added;
 - the stream `ad_insights_window` is added;
-- the ad-level insights streams but `ad_insights_hourly` add `reach`.
+- the ad-level insights streams but `ad_insights_hourly` add `reach`;
+- `account_spend_daily` adds every metric but `spend`.

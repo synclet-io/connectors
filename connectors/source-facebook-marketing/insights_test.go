@@ -159,10 +159,35 @@ func TestReadInsights(t *testing.T) {
 		src, _ := testSource(srv)
 		out := runRead(t, src, testConfig(t, nil), configured(t, src, synclet.SyncModeFullRefresh, streamAccountSpendDaily), nil)
 		require.NoError(t, out.Err)
-		assert.Equal(t, "account", requestsOf(h, http.MethodPost, insightsA)[0].form.Get("level"))
+		form := requestsOf(h, http.MethodPost, insightsA)[0].form
+		assert.Equal(t, "account", form.Get("level"))
+		assert.Equal(t, []string{
+			"account_id", "account_currency", "spend", "impressions", "clicks", "inline_link_clicks",
+			"reach", "frequency", "cpc", "cpm", "ctr", "outbound_clicks", "actions", "action_values",
+			"video_play_actions", "video_avg_time_watched_actions", "video_continuous_2_sec_watched_actions",
+			"video_p25_watched_actions", "video_p50_watched_actions", "video_p75_watched_actions", "video_p100_watched_actions",
+		}, strings.Split(form.Get("fields"), ","))
 		recs := records(t, out, streamAccountSpendDaily)
 		assert.Len(t, recs, 8, "four days of two accounts")
-		assert.Equal(t, map[string]any{"account_id": testAccountA, "account_currency": "USD", "spend": 101.25, "date_start": "2026-10-14"}, recs[0])
+		stats := func(actionType, value string) []any {
+			return []any{map[string]any{"action_type": actionType, "value": value}}
+		}
+		assert.Equal(t, map[string]any{
+			"account_id": testAccountA, "account_currency": "USD", "spend": 101.25, "date_start": "2026-10-14",
+			"impressions": 1000.0, "clicks": 20.0, "inline_link_clicks": 10.0, "reach": 800.0, "frequency": 1.25,
+			"cpc": 5.0625, "cpm": 101.25, "ctr": 2.0,
+			"outbound_clicks": stats("outbound_click", "8"),
+			"actions":         stats("purchase", "2"),
+			"action_values":   stats("purchase", "59.98"),
+
+			"video_play_actions":                     stats("video_view", "40"),
+			"video_avg_time_watched_actions":         stats("video_view", "4"),
+			"video_continuous_2_sec_watched_actions": stats("video_view", "30"),
+			"video_p25_watched_actions":              stats("video_view", "25"),
+			"video_p50_watched_actions":              stats("video_view", "20"),
+			"video_p75_watched_actions":              stats("video_view", "15"),
+			"video_p100_watched_actions":             stats("video_view", "10"),
+		}, recs[0])
 	})
 }
 
