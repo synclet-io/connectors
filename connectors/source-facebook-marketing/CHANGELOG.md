@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.6](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.5...source-facebook-marketing-v0.2.6) (2026-12-23)
+
+
+### Features
+
+* **source-facebook-marketing:** account_spend_daily metrics ([#94](https://github.com/synclet-io/connectors/issues/94)) ([814adfb](https://github.com/synclet-io/connectors/commit/814adfb80a957dfc0add70790cbd1c8e00bef90d))
+
 ## [0.2.5](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.4...source-facebook-marketing-v0.2.5) (2026-12-22)
 
 
