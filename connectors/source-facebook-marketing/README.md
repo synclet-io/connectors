@@ -220,8 +220,9 @@ state of every account after each account. The saved `date_start` is the last da
 whether or not Meta returned rows for it, so an account without spend moves on with the others
 instead of being read again from its last day with rows.
 
-Each report logs a line with the stream, account, range, rows and time it took, such as
-`ad_insights: account act_1234567890 2026-10-14..2026-10-18: 1240 rows in 18s`.
+Each report logs a line with the stream, account, range, rows, time it took and the use of the rate
+limits ([Throttling](#throttling)), such as
+`ad_insights: account act_1234567890 2026-10-14..2026-10-18: 1240 rows in 18s; 7 requests, limits: account 40% -> 42%, tier standard_access`.
 
 To re-sync a past range, set an account's `date_start` (plus the lookback) and `end_date` in the state
 by hand: the next read stops at that `end_date`, and the state it saves no longer has one.
@@ -233,8 +234,8 @@ each account, saved after each account; an account without events read has no en
 {"accounts": {"1234567890": {"event_time": "2026-10-17T21:44:24Z"}}}
 ```
 
-Each account logs a line with its range, events and time, such as
-`activities: account act_1234567890 2026-10-17T20:44:24Z..2026-10-18T12:00:00Z: 12 events in 1s`.
+Each account logs a line with its range, events, time and use of the rate limits, such as
+`activities: account act_1234567890 2026-10-17T20:44:24Z..2026-10-18T12:00:00Z: 12 events in 1s; 1 request, limits: account 42%`.
 
 ## Throttling
 
@@ -245,6 +246,21 @@ headers name: `estimated_time_to_regain_access` (minutes) in `X-Business-Use-Cas
 responses, transient errors (codes 1, 2, 2637, but not the code 1 that asks for less data) and
 transport errors, the delay starts at 5 seconds and doubles. HTTP 429 without one of those codes and every other error fail at once; error 190 is
 reported as an invalid or expired access token.
+
+The log lines of the insights streams, `activities` and the streams read from an edge of the account,
+such as `adsets`, end with the number of requests the connector made for the account and stream, and
+the percentages of the limits from the response headers, the first and the last when they differ:
+
+| In the log | Header |
+|---|---|
+| `account` | `acc_id_util_pct` of `X-Ad-Account-Usage` |
+| `insights account`, `insights app` | `acc_id_util_pct` and `app_id_util_pct` of `X-FB-Ads-Insights-Throttle` |
+| `<type> hourly`, such as `ads_insights hourly` | the highest of `call_count`, `total_cputime` and `total_time` of that type in `X-Business-Use-Case-Usage` |
+| `tier` | `ads_api_access_tier` |
+
+A limit no header names is left out. The percentages count every caller Meta counts against the same
+limit, not only this sync. Every throttled request is logged as a warning with its wait and the same
+figures, and the error after the last retry has them too.
 
 ## Differences from the earlier private connector
 

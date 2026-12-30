@@ -158,8 +158,8 @@ func TestReadActivities(t *testing.T) {
 			}
 		}
 		assert.Equal(t, []string{
-			"activities: account act_1111111111 2026-10-17T08:15:30Z..2026-10-18T12:00:00Z: 3 events in 0s",
-			"activities: account act_2222222222 2026-10-14T00:00:00Z..2026-10-18T12:00:00Z: 0 events in 0s",
+			"activities: account act_1111111111 2026-10-17T08:15:30Z..2026-10-18T12:00:00Z: 3 events in 0s; 2 requests",
+			"activities: account act_2222222222 2026-10-14T00:00:00Z..2026-10-18T12:00:00Z: 0 events in 0s; 1 request",
 		}, logged)
 	})
 
