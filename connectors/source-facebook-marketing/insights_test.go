@@ -47,7 +47,7 @@ func TestReadInsights(t *testing.T) {
 	insightsA := "act_" + testAccountA + "/insights"
 
 	t.Run("job polled until completed, results paged", func(t *testing.T) {
-		srv, h := fixtureServer(t, map[string][]fixture{"GET " + runA: {statusRunning, statusRunning, statusDone}})
+		srv, h := fixtureServer(t, map[string][]fixture{"GET " + runA: {statusRunning, statusRunning, statusRunning, statusRunning, statusDone}})
 		src, w := testSource(srv)
 		out := runRead(t, src, testConfig(t, onlyAccountA), configured(t, src, synclet.SyncModeFullRefresh, streamAdInsights), nil)
 		require.NoError(t, out.Err)
@@ -62,8 +62,9 @@ func TestReadInsights(t *testing.T) {
 		assert.Contains(t, strings.Split(form.Get("fields"), ","), "spend")
 		assert.NotContains(t, strings.Split(form.Get("fields"), ","), "date_start")
 
-		assert.Len(t, requestsOf(h, http.MethodGet, runA), 3)
-		assert.Equal(t, []time.Duration{2 * time.Second, 2 * time.Second}, w.list(), "polls wait pollInterval")
+		assert.Len(t, requestsOf(h, http.MethodGet, runA), 5)
+		assert.Equal(t, []time.Duration{5 * time.Second, 5 * time.Second, 5 * time.Second, 10 * time.Second, 10 * time.Second}, w.list(),
+			"every poll waits first: three times 5 s, then 10 s")
 		pages := requestsOf(h, http.MethodGet, runA+"/insights")
 		require.Len(t, pages, 2)
 		assert.Equal(t, "500", pages[0].query.Get("limit"))
@@ -87,7 +88,7 @@ func TestReadInsights(t *testing.T) {
 		require.NoError(t, out.Err)
 		assert.Len(t, requestsOf(h, http.MethodPost, insightsA), 1)
 		assert.Len(t, requestsOf(h, http.MethodGet, runA), 2)
-		assert.Equal(t, []time.Duration{2 * time.Second}, w.list())
+		assert.Equal(t, []time.Duration{5 * time.Second, 5 * time.Second}, w.list())
 		assert.Len(t, records(t, out, streamAdInsights), 8)
 	})
 
@@ -113,6 +114,19 @@ func TestReadInsights(t *testing.T) {
 		assert.Empty(t, records(t, out, streamAdInsights))
 	})
 
+	t.Run("a job that never completes is created again after maxJobWait", func(t *testing.T) {
+		srv, h := fixtureServer(t, map[string][]fixture{"GET " + runA: {statusRunning}})
+		src, w := testSource(srv)
+		out := runRead(t, src, testConfig(t, onlyAccountA), configured(t, src, synclet.SyncModeFullRefresh, streamAdInsights), nil)
+		require.ErrorContains(t, out.Err, `"not completed after polling" 4 times`)
+		assert.Len(t, requestsOf(h, http.MethodPost, insightsA), 1+jobRetries)
+		var waited time.Duration
+		for _, d := range w.list() {
+			waited += d
+		}
+		assert.InDelta(t, (1+jobRetries)*maxJobWait, waited, float64((1+jobRetries)*pollInterval))
+	})
+
 	notReady := fixture{status: http.StatusBadRequest, file: "errors/report_not_ready"}
 	pages := "GET " + runA + "/insights"
 
@@ -125,7 +139,7 @@ func TestReadInsights(t *testing.T) {
 		require.NoError(t, out.Err)
 		assert.Len(t, requestsOf(h, http.MethodPost, insightsA), 1, "the job is not created again")
 		assert.Len(t, requestsOf(h, http.MethodGet, runA+"/insights"), 3)
-		assert.Equal(t, []time.Duration{time.Second}, w.list())
+		assert.Equal(t, []time.Duration{5 * time.Second, time.Second}, w.list())
 		assert.Len(t, records(t, out, streamAdInsights), 8)
 	})
 
@@ -282,8 +296,8 @@ func TestInsightsLookback(t *testing.T) {
 			}
 		}
 		assert.Equal(t, []string{
-			"ad_insights: account act_1111111111 2026-10-14..2026-10-18: 8 rows in 0s",
-			"ad_insights: account act_2222222222 2026-10-14..2026-10-18: 0 rows in 0s",
+			"ad_insights: account act_1111111111 2026-10-14..2026-10-18: 8 rows in 0s; 4 requests",
+			"ad_insights: account act_2222222222 2026-10-14..2026-10-18: 0 rows in 0s; 3 requests",
 		}, logged)
 
 		next, err := json.Marshal([]any{states[1]})

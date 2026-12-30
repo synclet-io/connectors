@@ -155,6 +155,7 @@ func (s Source) readActivities(ctx context.Context, c *apiClient, cfg Config, ac
 			span := since.Format(time.RFC3339) + ".." + until.Format(time.RFC3339)
 			started := s.clock()
 			events := 0
+			c.begin(d.name + ": account act_" + acct)
 			seen := map[string]bool{}
 			q := fieldsQuery(d.requestFields())
 			q.Set("since", strconv.FormatInt(since.Unix(), 10))
@@ -189,7 +190,7 @@ func (s Source) readActivities(ctx context.Context, c *apiClient, cfg Config, ac
 				return fmt.Errorf("%s: account act_%s %s: %w", d.name, acct, span, err)
 			}
 			took := s.clock().Sub(started).Round(time.Second)
-			if err := em.Log(synclet.LogLevelInfo, fmt.Sprintf("%s: account act_%s %s: %d events in %s", d.name, acct, span, events, took)); err != nil {
+			if err := em.Log(synclet.LogLevelInfo, fmt.Sprintf("%s: account act_%s %s: %d events in %s; %s", d.name, acct, span, events, took, &c.usage)); err != nil {
 				return emitted(err)
 			}
 		}

@@ -12,13 +12,17 @@ import (
 )
 
 const (
-	defaultPollInterval = 2 * time.Second
+	// firstPollInterval is the wait before each of the first firstPolls status
+	// requests of a report job, pollInterval the wait before every later one.
+	firstPollInterval = 5 * time.Second
+	firstPolls        = 3
+	pollInterval      = 10 * time.Second
 	// jobRetries is how many times a failed or skipped report job is created
 	// again before its stream fails.
 	jobRetries = 3
-	// maxPolls is how many times a report job's status is asked before the
-	// job counts as stuck and is created again.
-	maxPolls = 1800
+	// maxJobWait is how long a report job is polled before it counts as stuck
+	// and is created again.
+	maxJobWait = time.Hour
 
 	statusCompleted = "Job Completed"
 	statusFailed    = "Job Failed"
@@ -136,6 +140,7 @@ func (s Source) readInsights(ctx context.Context, c *apiClient, cfg Config, acco
 			first, last := since.Format(dateLayout), until.Format(dateLayout)
 			started := s.clock()
 			rows := 0
+			c.begin(d.name + ": account act_" + acct)
 			err = s.readReport(ctx, c, d, acct, first, last, func(obj map[string]any) error {
 				day, _ := obj["date_start"].(string)
 				if day < first || day > last {
@@ -152,7 +157,7 @@ func (s Source) readInsights(ctx context.Context, c *apiClient, cfg Config, acco
 			// last day with rows, which an idle account would never move.
 			read = max(read, last)
 			took := s.clock().Sub(started).Round(time.Second)
-			if err := em.Log(synclet.LogLevelInfo, fmt.Sprintf("%s: account act_%s %s..%s: %d rows in %s", d.name, acct, first, last, rows, took)); err != nil {
+			if err := em.Log(synclet.LogLevelInfo, fmt.Sprintf("%s: account act_%s %s..%s: %d rows in %s; %s", d.name, acct, first, last, rows, took, &c.usage)); err != nil {
 				return emitted(err)
 			}
 		}
@@ -216,11 +221,16 @@ func (s Source) runJob(ctx context.Context, c *apiClient, d streamDef, acct, sin
 	if created.ReportRunID == "" {
 		return "", "", fmt.Errorf("report job created without a report_run_id")
 	}
-	interval := s.pollInterval
-	if interval == 0 {
-		interval = defaultPollInterval
-	}
-	for range maxPolls {
+	var waited time.Duration
+	for poll := 0; waited < maxJobWait; poll++ {
+		interval := pollInterval
+		if poll < firstPolls {
+			interval = firstPollInterval
+		}
+		if err := c.wait(ctx, interval); err != nil {
+			return "", "", err
+		}
+		waited += interval
 		var run struct {
 			Status  string `json:"async_status"`
 			Percent int    `json:"async_percent_completion"`
@@ -233,9 +243,6 @@ func (s Source) runJob(ctx context.Context, c *apiClient, d streamDef, acct, sin
 		case run.Status == statusCompleted && run.Percent == 100,
 			run.Status == statusFailed, run.Status == statusSkipped:
 			return created.ReportRunID, run.Status, nil
-		}
-		if err := c.wait(ctx, interval); err != nil {
-			return "", "", err
 		}
 	}
 	return created.ReportRunID, "not completed after polling", nil

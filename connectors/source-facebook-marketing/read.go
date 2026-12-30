@@ -100,7 +100,7 @@ func (s Source) readStream(ctx context.Context, c *apiClient, cfg Config, cr Cre
 	case kindAdAccounts:
 		return readAdAccounts(ctx, c, cr.accounts(), d, desc, em)
 	case kindEdge:
-		return readEdge(ctx, c, cr.accounts(), d, desc, em)
+		return s.readEdge(ctx, c, cr.accounts(), d, desc, em)
 	case kindBusinessCredits:
 		return s.readBusinessCredits(ctx, c, cr.BusinessIDs, d, desc, em)
 	}
@@ -164,6 +164,7 @@ func fieldsQuery(names []string) url.Values {
 // the business fields, with a warning in the log.
 func readAdAccounts(ctx context.Context, c *apiClient, accounts []string, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
 	for _, acct := range accounts {
+		c.begin(d.name + ": account act_" + acct)
 		var obj map[string]any
 		err := c.get(ctx, "act_"+acct, fieldsQuery(d.requestFields()), &obj)
 		if missingPermission(err, businessManagement) {
@@ -184,7 +185,8 @@ func readAdAccounts(ctx context.Context, c *apiClient, accounts []string, d stre
 	return nil
 }
 
-func readEdge(ctx context.Context, c *apiClient, accounts []string, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
+// readEdge reads the objects of an edge, such as ad sets, of each account.
+func (s Source) readEdge(ctx context.Context, c *apiClient, accounts []string, d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) error {
 	q := fieldsQuery(d.requestFields())
 	if d.filtersStatus() {
 		statuses, err := json.Marshal(effectiveStatuses)
@@ -194,6 +196,9 @@ func readEdge(ctx context.Context, c *apiClient, accounts []string, d streamDef,
 		q.Set("effective_status", string(statuses))
 	}
 	for _, acct := range accounts {
+		started := s.clock()
+		rows := 0
+		c.begin(d.name + ": account act_" + acct)
 		var currency string
 		if d.hasMinorAmounts() {
 			var obj struct {
@@ -205,10 +210,15 @@ func readEdge(ctx context.Context, c *apiClient, accounts []string, d streamDef,
 			currency = obj.Currency
 		}
 		err := c.list(ctx, "act_"+acct+"/"+d.edge, q, func(obj map[string]any) error {
+			rows++
 			return emitted(em.Record(desc, record(d.fields, obj, currency)))
 		})
 		if err != nil {
 			return fmt.Errorf("%s: %w", d.name, err)
+		}
+		took := s.clock().Sub(started).Round(time.Second)
+		if err := em.Log(synclet.LogLevelInfo, fmt.Sprintf("%s: account act_%s: %d rows in %s; %s", d.name, acct, rows, took, &c.usage)); err != nil {
+			return emitted(err)
 		}
 	}
 	return nil
@@ -228,6 +238,7 @@ func (s Source) readBusinessCredits(ctx context.Context, c *apiClient, businesse
 	}
 	readAt := now().UTC().Format(time.RFC3339)
 	for _, biz := range businesses {
+		c.begin(d.name + ": business " + biz)
 		err := c.list(ctx, biz+"/extendedcredits", fieldsQuery(creditRequestFields), func(obj map[string]any) error {
 			flat := flattenCredit(obj)
 			flat["date_created"] = readAt

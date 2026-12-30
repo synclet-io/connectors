@@ -54,6 +54,16 @@ type apiClient struct {
 	wait       func(ctx context.Context, d time.Duration) error
 	// log, when set, receives warnings of the client, such as a smaller page.
 	log func(msg string)
+	// scope names what is being read in the throttling warnings, and usage
+	// describes the requests made for it; begin starts both.
+	scope string
+	usage usage
+}
+
+// begin starts counting the requests of scope, such as a stream of an account.
+func (c *apiClient) begin(scope string) {
+	c.scope = scope
+	c.usage = usage{}
 }
 
 // apiClient returns a client that sends token to the Graph API of cfg.
@@ -136,7 +146,8 @@ func (c *apiClient) post(ctx context.Context, path string, form url.Values, out 
 // request decodes the JSON response of path into out. Throttling waits as
 // long as the usage headers say, or the doubling delay when they say nothing;
 // 5xx responses, transient Graph errors and transport errors wait the
-// doubling delay. Any other error is returned at once.
+// doubling delay. Any other error is returned at once. Every throttled attempt
+// is logged, and the error of the last one says how far the limits were used.
 func (c *apiClient) request(ctx context.Context, method, path string, params url.Values, out any) error {
 	delay := c.retryDelay
 	for attempt := 0; ; attempt++ {
@@ -145,13 +156,26 @@ func (c *apiClient) request(ctx context.Context, method, path string, params url
 			return ctx.Err()
 		}
 		var r retryable
-		if err == nil || !errors.As(err, &r) || attempt == retries {
+		if err == nil || !errors.As(err, &r) {
+			return err
+		}
+		if attempt == retries {
+			if throttled(err) {
+				return fmt.Errorf("%w (%s)", err, &c.usage)
+			}
 			return err
 		}
 		wait := r.wait
 		if wait == 0 {
 			wait = delay
 			delay = min(delay*2, maxRetryDelay)
+		}
+		if throttled(err) && c.log != nil {
+			msg := fmt.Sprintf("%v; throttled, waiting %s before retry %d of %d (%s)", err, wait, attempt+1, retries, &c.usage)
+			if c.scope != "" {
+				msg = c.scope + ": " + msg
+			}
+			c.log(msg)
 		}
 		if err := c.wait(ctx, wait); err != nil {
 			return err
@@ -181,6 +205,7 @@ func (c *apiClient) do(ctx context.Context, method, path string, params url.Valu
 	if body != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
+	c.usage.requests++
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return retryable{err: fmt.Errorf("%s %s: %w", method, path, err)}
@@ -190,6 +215,8 @@ func (c *apiClient) do(ctx context.Context, method, path string, params url.Valu
 			rerr = err
 		}
 	}()
+	headers := parseUsage(resp.Header)
+	c.usage.add(headers)
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return retryable{err: fmt.Errorf("%s %s: read body: %w", method, path, err)}
@@ -218,11 +245,17 @@ func (c *apiClient) do(ctx context.Context, method, path string, params url.Valu
 		// smaller page instead.
 		return ae
 	case isThrottleCode(ae.graph.Code):
-		return retryable{err: ae, wait: throttleWait(resp.Header)}
+		return retryable{err: ae, wait: headers.throttleWait()}
 	case transientCodes[ae.graph.Code], resp.StatusCode >= 500:
 		return retryable{err: ae}
 	}
 	return ae
+}
+
+// throttled says whether err is Meta's refusal for a reached rate limit.
+func throttled(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && isThrottleCode(ae.graph.Code)
 }
 
 // tooMuchData says whether err is Meta's "Please reduce the amount of data
@@ -240,35 +273,6 @@ func missingPermission(err error, permission string) bool {
 	var ae *apiError
 	return errors.As(err, &ae) && ae.graph.Code == 100 &&
 		strings.Contains(ae.graph.Message, "Requires "+permission+" permission")
-}
-
-// throttleWait returns how long the usage headers of a throttled response ask
-// to wait: the longest estimated_time_to_regain_access (minutes) of
-// X-Business-Use-Case-Usage and reset_time_duration (seconds) of
-// X-Ad-Account-Usage, capped at maxThrottleWait, or zero when neither says.
-func throttleWait(h http.Header) time.Duration {
-	var d time.Duration
-	if v := h.Get("X-Business-Use-Case-Usage"); v != "" {
-		var usage map[string][]struct {
-			Minutes float64 `json:"estimated_time_to_regain_access"`
-		}
-		if json.Unmarshal([]byte(v), &usage) == nil {
-			for _, entries := range usage {
-				for _, u := range entries {
-					d = max(d, time.Duration(u.Minutes*float64(time.Minute)))
-				}
-			}
-		}
-	}
-	if v := h.Get("X-Ad-Account-Usage"); v != "" {
-		var usage struct {
-			Seconds float64 `json:"reset_time_duration"`
-		}
-		if json.Unmarshal([]byte(v), &usage) == nil {
-			d = max(d, time.Duration(usage.Seconds*float64(time.Second)))
-		}
-	}
-	return min(d, maxThrottleWait)
 }
 
 // listPage is one page of a Graph API list response.

@@ -187,12 +187,11 @@ func (w *waits) list() []time.Duration {
 func testSource(srv *httptest.Server) (Source, *waits) {
 	w := &waits{}
 	return Source{
-		baseURL:      srv.URL,
-		now:          func() time.Time { return testNow },
-		client:       srv.Client(),
-		retryDelay:   time.Second,
-		pollInterval: 2 * time.Second,
-		wait:         w.wait,
+		baseURL:    srv.URL,
+		now:        func() time.Time { return testNow },
+		client:     srv.Client(),
+		retryDelay: time.Second,
+		wait:       w.wait,
 	}, w
 }
 

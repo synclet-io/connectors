@@ -14,12 +14,11 @@ import (
 // production; tests set them to reach a fixture server with a fixed clock and
 // without real waiting.
 type Source struct {
-	baseURL      string
-	now          func() time.Time
-	client       *http.Client
-	retryDelay   time.Duration
-	pollInterval time.Duration
-	wait         func(ctx context.Context, d time.Duration) error
+	baseURL    string
+	now        func() time.Time
+	client     *http.Client
+	retryDelay time.Duration
+	wait       func(ctx context.Context, d time.Duration) error
 }
 
 func main() { cli.RunSource(Source{}) }
