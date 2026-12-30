@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.7](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.6...source-facebook-marketing-v0.2.7) (2026-12-30)
+
+
+### Features
+
+* **source-facebook-marketing:** poll reports less often, log rate limits ([#99](https://github.com/synclet-io/connectors/issues/99)) ([3b0d318](https://github.com/synclet-io/connectors/commit/3b0d3184e7f8b165c25d096486ef284eab5084b4))
+
 ## [0.2.6](https://github.com/synclet-io/connectors/compare/source-facebook-marketing-v0.2.5...source-facebook-marketing-v0.2.6) (2026-12-23)
 
 
