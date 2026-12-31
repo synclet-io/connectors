@@ -1,7 +1,7 @@
 {
   "changelogUrl": "",
   "connectionSpecification": {
-    "description": "Reads orders, subscriptions, chargebacks, PayPal disputes, fraud alerts, products and financial entries from one or more Solidgate merchant accounts.",
+    "description": "Reads orders, subscriptions, chargebacks, PayPal disputes, fraud alerts, products, financial entries and transaction taxes from one or more Solidgate merchant accounts.",
     "properties": {
       "accounts": {
         "description": "Solidgate merchant accounts to read. Each record carries the name of its account in solid_account.",

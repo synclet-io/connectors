@@ -19,8 +19,13 @@ const (
 	streamPayPalDisputes       = "paypal_disputes"
 	streamCardFraudAlerts      = "card_fraud_alerts"
 	streamFinancialEntries     = "financial_entries"
+	streamTaxTransactional     = "tax_transactional"
 
 	accountField = "solid_account"
+	// taxWindowDays is the most days one transactional tax report covers. A
+	// file takes minutes to build and Solidgate limits the reports per account,
+	// so a day each would be too many; the report takes up to a year.
+	taxWindowDays = 31
 	// apiTimeLayout is how Solidgate writes timestamps, in UTC.
 	apiTimeLayout = "2006-01-02 15:04:05"
 	// utcTimeLayout is how records carry a UTC timestamp.
@@ -194,9 +199,13 @@ type streamDef struct {
 	pk     [][]string
 	// cursor is empty for a full-refresh-only stream.
 	cursor string
-	// report is the reports API path and the extraction of its objects; nil
-	// for products and financial_entries.
+	// report is the reports API path and the extraction of its objects, file
+	// the reports API path of a CSV file; products has neither.
 	report *report
+	file   *fileReport
+	// windowDays is the most UTC days one report request covers; 0 for
+	// products, which has no dates.
+	windowDays int
 	// additional sets additionalProperties: true on the stream schema.
 	additional bool
 }
@@ -347,22 +356,26 @@ var cardFraudAlertFields = []field{
 }
 
 var streamDefs = []streamDef{
-	{name: streamSubscriptions, fields: subscriptionFields, pk: idAccountKey(), cursor: "updated_at",
+	{name: streamSubscriptions, fields: subscriptionFields, pk: idAccountKey(), cursor: "updated_at", windowDays: 1,
 		report: &report{path: "subscriptions", objects: subscriptionObjects}},
-	{name: streamSubscriptionInvoices, fields: subscriptionInvoiceFields, pk: idAccountKey(), cursor: "updated_at",
+	{name: streamSubscriptionInvoices, fields: subscriptionInvoiceFields, pk: idAccountKey(), cursor: "updated_at", windowDays: 1,
 		report: &report{path: "subscriptions", objects: invoiceObjects}},
 	{name: streamProducts, fields: productFields, pk: idAccountKey()},
-	{name: streamCardOrders, fields: cardOrderFields, pk: idAccountKey(), cursor: "updated_at",
+	{name: streamCardOrders, fields: cardOrderFields, pk: idAccountKey(), cursor: "updated_at", windowDays: 1,
 		report: &report{path: "card-orders", objects: listObjects("orders")}},
-	{name: streamAPMOrders, fields: apmOrderFields, pk: idAccountKey(), cursor: "updated_at",
+	{name: streamAPMOrders, fields: apmOrderFields, pk: idAccountKey(), cursor: "updated_at", windowDays: 1,
 		report: &report{path: "apm-orders", objects: listObjects("orders")}},
-	{name: streamChargebacks, fields: chargebackFields, pk: idAccountKey(), cursor: "updated_at",
+	{name: streamChargebacks, fields: chargebackFields, pk: idAccountKey(), cursor: "updated_at", windowDays: 1,
 		report: &report{path: "card-orders/chargebacks", objects: chargebackObjects}},
-	{name: streamPayPalDisputes, fields: paypalDisputeFields, pk: idAccountKey(), cursor: "updated_at",
+	{name: streamPayPalDisputes, fields: paypalDisputeFields, pk: idAccountKey(), cursor: "updated_at", windowDays: 1,
 		report: &report{path: "apm-orders/paypal-disputes", objects: listObjects("disputes")}},
-	{name: streamCardFraudAlerts, fields: cardFraudAlertFields, pk: [][]string{{"order_id"}, {"created_at"}, {accountField}}, cursor: "updated_at",
+	{name: streamCardFraudAlerts, fields: cardFraudAlertFields, pk: [][]string{{"order_id"}, {"created_at"}, {accountField}}, cursor: "updated_at", windowDays: 1,
 		report: &report{path: "card-orders/fraud-alerts", objects: listObjects("alerts")}},
-	{name: streamFinancialEntries, fields: financialEntryFields, pk: idAccountKey(), cursor: "created_at", additional: true},
+	{name: streamFinancialEntries, fields: financialEntryFields, pk: idAccountKey(), cursor: "created_at", windowDays: 1, additional: true,
+		file: &fileReport{path: financialEntriesPath, filter: "created_at"}},
+	{name: streamTaxTransactional, fields: taxTransactionalFields, pk: [][]string{{"tax_transaction_id"}, {accountField}},
+		cursor: "processing_time", windowDays: taxWindowDays,
+		file: &fileReport{path: taxTransactionalPath, environment: "live", strict: true}},
 }
 
 func streamDefByName(name string) (streamDef, bool) {
