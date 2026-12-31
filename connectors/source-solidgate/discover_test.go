@@ -95,5 +95,5 @@ func TestCatalogParity(t *testing.T) {
 		}
 		assert.Equal(t, want, toParity(t, got), want.Name)
 	}
-	assert.Len(t, streams, 9)
+	assert.Len(t, streams, 10, "the earlier connector's streams and tax_transactional")
 }

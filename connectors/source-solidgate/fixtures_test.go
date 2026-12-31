@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -75,9 +76,9 @@ func expectedSignature(body []byte) string {
 //
 //   - POST /reports/<path> answers with testdata/<path>/<day of date_from>.json,
 //     or <day>_<next_page_iterator>.json for a later page, or <path>/empty.json;
-//   - POST /reports/finance/financial_entries answers with a report_url,
-//     GET of that URL redirects to /files/<day>.csv, which serves
-//     testdata/financial_entries/<day>.csv or empty.csv;
+//   - POST /reports/<path of a CSV report> answers with a report_url, GET of
+//     that URL redirects to /files/<directory>/<day of date_from>.csv, which
+//     serves testdata/<directory>/<day>.csv or empty.csv;
 //   - GET /subscriptions/products answers with testdata/products/offset_<n>.json
 //     or products/empty.json.
 //
@@ -131,34 +132,42 @@ func fixtureServer(t *testing.T, overrides map[string][]fixture) (*httptest.Serv
 	return srv, h
 }
 
+// fileReportDirs is the testdata directory of each CSV report path.
+var fileReportDirs = map[string]string{
+	financialEntriesPath: "financial_entries",
+	taxTransactionalPath: "tax_transactional",
+}
+
 // route returns the key of a request, its default response and whether it
 // must be signed.
 func route(t *testing.T, base string, r *http.Request, body []byte, h *hits) (string, fixture, bool) {
 	t.Helper()
 	p := r.URL.Path
-	switch {
-	case p == "/reports/"+financialEntriesPath:
-		var req reportRequest
-		if err := json.Unmarshal(body, &req); err != nil {
-			t.Errorf("financial entries request body: %v", err)
+	for reportPath, dir := range fileReportDirs {
+		if p == "/reports/"+reportPath {
+			var req reportRequest
+			if err := json.Unmarshal(body, &req); err != nil {
+				t.Errorf("%s request body: %v", reportPath, err)
+			}
+			d := req.DateFrom[:10]
+			key := reportPath + " " + d
+			h.add(key, &req)
+			reportBody, _ := json.Marshal(map[string]string{"report_url": base + p + "/report/" + d})
+			return key, fixture{status: http.StatusOK, body: string(reportBody)}, true
 		}
-		d := req.DateFrom[:10]
-		key := financialEntriesPath + " " + d
-		h.add(key, &req)
-		reportBody, _ := json.Marshal(map[string]string{"report_url": base + "/reports/" + financialEntriesPath + "/report/" + d})
-		return key, fixture{status: http.StatusOK, body: string(reportBody)}, true
-	case strings.HasPrefix(p, "/reports/"+financialEntriesPath+"/report/"):
-		d := strings.TrimPrefix(p, "/reports/"+financialEntriesPath+"/report/")
-		key := "poll " + d
-		h.add(key, nil)
-		return key, fixture{status: http.StatusFound, location: "/files/" + d + ".csv"}, true
+		if d, ok := strings.CutPrefix(p, "/reports/"+reportPath+"/report/"); ok {
+			key := "poll " + d
+			h.add(key, nil)
+			return key, fixture{status: http.StatusFound, location: "/files/" + dir + "/" + d + ".csv"}, true
+		}
+	}
+	switch {
 	case strings.HasPrefix(p, "/files/"):
-		d := strings.TrimSuffix(strings.TrimPrefix(p, "/files/"), ".csv")
-		key := "file " + d
+		file := strings.TrimPrefix(p, "/files/")
+		key := "file " + strings.TrimSuffix(filepath.Base(file), ".csv")
 		h.add(key, nil)
-		file := "financial_entries/" + d + ".csv"
 		if _, err := os.Stat(filepath.Join("testdata", file)); err != nil {
-			file = "financial_entries/empty.csv"
+			file = path.Dir(file) + "/empty.csv"
 		}
 		return key, fixture{status: http.StatusOK, file: file}, false
 	case p == "/subscriptions/products":
@@ -171,13 +180,13 @@ func route(t *testing.T, base string, r *http.Request, body []byte, h *hits) (st
 		}
 		return key, fixture{status: http.StatusOK, file: file}, true
 	case strings.HasPrefix(p, "/reports/"):
-		path := strings.TrimPrefix(p, "/reports/")
+		reportPath := strings.TrimPrefix(p, "/reports/")
 		var req reportRequest
 		if err := json.Unmarshal(body, &req); err != nil {
 			t.Errorf("report request body: %v", err)
 		}
 		d := req.DateFrom[:min(10, len(req.DateFrom))]
-		key, file := path+" "+d, path+"/"+d
+		key, file := reportPath+" "+d, reportPath+"/"+d
 		if req.NextPageIterator != "" {
 			key += " " + req.NextPageIterator
 			file += "_" + req.NextPageIterator
@@ -185,7 +194,7 @@ func route(t *testing.T, base string, r *http.Request, body []byte, h *hits) (st
 		h.add(key, &req)
 		file += ".json"
 		if _, err := os.Stat(filepath.Join("testdata", file)); err != nil {
-			file = path + "/empty.json"
+			file = reportPath + "/empty.json"
 		}
 		return key, fixture{status: http.StatusOK, file: file}, true
 	}

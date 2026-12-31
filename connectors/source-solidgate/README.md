@@ -2,8 +2,9 @@
 
 [Solidgate](https://solidgate.com) source built on
 [synclet-go-sdk](https://github.com/synclet-io/synclet-go-sdk). Reads card and APM orders,
-subscriptions and their invoices, chargebacks, PayPal disputes, card fraud alerts, products and
-financial entries from one or more merchant accounts, the reports incrementally.
+subscriptions and their invoices, chargebacks, PayPal disputes, card fraud alerts, products,
+financial entries and transaction taxes from one or more merchant accounts, the reports
+incrementally.
 
 ```bash
 task test CONNECTOR=source-solidgate     # no network, no credentials
@@ -51,6 +52,7 @@ or a blocked host fails `check`, not the first sync.
 | `paypal_disputes` | `POST reports/apm-orders/paypal-disputes` | full refresh, incremental | `id`, `solid_account` | `updated_at` |
 | `card_fraud_alerts` | `POST reports/card-orders/fraud-alerts` | full refresh, incremental | `order_id`, `created_at`, `solid_account` | `updated_at` |
 | `financial_entries` | `POST reports/finance/financial_entries` (CSV file) | full refresh, incremental | `id`, `solid_account` | `created_at` |
+| `tax_transactional` | `POST reports/tax/transactional` (CSV file) | full refresh, incremental | `tax_transaction_id`, `solid_account` | `processing_time` |
 
 The reports API is `https://reports.solidgate.com/api/v1`, products come from
 `https://subscriptions.solidgate.com/api/v1`.
@@ -76,6 +78,13 @@ The reports API is `https://reports.solidgate.com/api/v1`, products come from
   those two are null unless the API sends them.
 - **Financial entries.** Sales, refunds, chargebacks and fees as Solidgate books them, one record per
   CSV row. Amounts stay strings as the file has them.
+- **Transaction taxes.** `tax_transactional` is Solidgate's
+  [transactional tax report](https://docs.solidgate.com/billing/taxes/tax-insights/#tax-reports), one
+  record per tax line item of a sale, refund, chargeback, RDR or PayPal dispute: the taxable and tax
+  amounts, rate, type, category and location, or `no_tax_reason` when no tax was calculated.
+  `order_id` joins `card_orders.id` and `apm_orders.id`. Amounts and rates stay strings as the file
+  has them. `ip_address` and `postal_code` are the customer's. The summary tax report is not read: it
+  is the same data summed by legal entity, location, rate and currency.
 
 A field Solidgate does not send is null, never `""`, `0` or `false`. Every field is declared nullable
 except the primary key and cursor fields the earlier connector declares non-null.
@@ -88,8 +97,9 @@ lags the transaction by hours. `accounting_date` is a date.
 
 ## Incremental sync
 
-The report streams request one UTC day per request (`date_from` 00:00:00 inclusive to `date_to` the
-next 00:00:00 exclusive, `filter` `updated_at`, `limit` 2000) and follow
+The report streams but `tax_transactional` ([below](#tax_transactional)) request one UTC day per
+request (`date_from` 00:00:00 inclusive to `date_to` the next 00:00:00 exclusive, `filter`
+`updated_at`, `limit` 2000) and follow
 `metadata.next_page_iterator` until it comes back empty. A read covers every day from the last day
 read minus `lookback_days` (or from `start_date` on the first read, and never before it) up to
 `end_date` or today. `products` has no dates and ignores both.
@@ -123,8 +133,8 @@ namespace and stream prefix:
 - delete the connection and the source once the period is loaded.
 
 The period is a range of `updated_at` days for the report streams (`created_at` for
-`financial_entries`), not of creation days: a record that changed after `end_date` falls in the day
-of its last change.
+`financial_entries`; for `tax_transactional` see [below](#tax_transactional)), not of creation days: a
+record that changed after `end_date` falls in the day of its last change.
 
 `subscription_invoices` is requested through the subscriptions report, which selects subscriptions by
 their `updated_at` and lists every invoice of each, also invoices that changed long ago. Its records
@@ -145,6 +155,22 @@ a different number of values than the header, or a date column that does not mat
 (`YYYY-MM-DD HH:MM:SS`, `accounting_date` `YYYY-MM-DD`), fails the read naming the column, account,
 day and entry id, never the value; the day is then not saved in state. Columns the schema does not
 list are dropped.
+
+### tax_transactional
+
+The report is created, polled and downloaded as [financial_entries](#financial_entries), with these
+differences:
+
+- one report covers up to 31 UTC days, so an incremental read creates one per account: a file can
+  take Solidgate up to ten minutes to build, and the number of reports in progress is limited. State
+  is saved after each report, with its last day;
+- the request carries `environment` `live`, which leaves sandbox transactions out, and no `filter`,
+  since the report has none;
+- the file must have every column of the stream, and every row a `tax_transaction_id` and a
+  `processing_time`; otherwise the read fails, naming the missing columns and the ones the file has.
+  Its `date_from` and `date_to` columns, the requested range repeated on every row, are dropped;
+- `processing_time` is taken as UTC, the zone of the requested range. Solidgate names it as the date
+  the report is selected by for API v2 only; the v1 reference names none.
 
 ## Errors and limits
 
@@ -200,7 +226,8 @@ recorded-HTTP pattern every API source in this repository follows (see
 - **Layout:** `testdata/<report path>/<day>.json` answers a report request whose `date_from` is that
   day, `<day>_<iterator>.json` its next page and `<report path>/empty.json` any other day;
   `testdata/products/offset_<n>.json` the products page at offset n; `testdata/financial_entries/<day>.csv`
-  the financial entries file of a day; `testdata/errors/` the error bodies.
+  the financial entries file of a day, `testdata/tax_transactional/<day>.csv` the transactional tax
+  file of a report whose `date_from` is that day; `testdata/errors/` the error bodies.
 - **Helper:** `fixtures_test.go` holds `fixtureServer`, which checks the `merchant` and `signature`
   headers of every API request against `api_pk_test` / `api_sk_test` (recomputing the HMAC itself) and
   answers 401 `1.01` otherwise, fails the test when the file download carries them, plays the
@@ -210,6 +237,7 @@ recorded-HTTP pattern every API source in this repository follows (see
 - `TestSignature` checks the signature against a vector computed with `openssl`; `TestCheckErrors`
   the invalid key pair, WAF and 429 `5.07` messages; `TestRead*` resume, window, pagination and
   records; `TestFinancialEntries*` the report statuses and that a malformed file saves no state;
+  `TestTaxTransactional*` the report windows and missing columns;
   `TestConformance` runs the SDK conformance suite for full refresh and incremental. The
   suite needs synclet-go-sdk v0.3.1 or later, which accepts zone-less values for
   `timestamp_without_timezone`.

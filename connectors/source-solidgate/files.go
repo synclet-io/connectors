@@ -9,18 +9,31 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	synclet "github.com/synclet-io/synclet-go-sdk"
 )
 
 const (
-	financialEntriesPath   = "finance/financial_entries"
-	defaultPollDelay       = 2 * time.Second
-	maxPollDelay           = 60 * time.Second
-	defaultPollTimeout     = 15 * time.Minute
-	financialEntriesFilter = "created_at"
+	financialEntriesPath = "finance/financial_entries"
+	taxTransactionalPath = "tax/transactional"
+	defaultPollDelay     = 2 * time.Second
+	maxPollDelay         = 60 * time.Second
+	defaultPollTimeout   = 15 * time.Minute
 )
+
+// fileReport is a reports API path that builds a CSV file, and what its
+// request carries besides the dates.
+type fileReport struct {
+	path        string
+	filter      string
+	environment string
+	// strict fails a file that lacks a column of the stream, or a row
+	// without a value in a key or cursor column.
+	strict bool
+}
 
 var financialEntryFields = []field{
 	f("id", kStringNull), f(accountField, kString), f("order_id", kStringNull),
@@ -36,23 +49,39 @@ var financialEntryFields = []field{
 	f("product_name", kStringNull),
 }
 
-// errReport marks a report that cannot be downloaded.
-var errReport = errors.New("financial entries report")
+// taxTransactionalFields are the columns of the transactional tax report but
+// date_from and date_to, which repeat the requested range on every row.
+var taxTransactionalFields = []field{
+	f("tax_transaction_id", kString), f(accountField, kString), f("order_id", kStringNull),
+	f("external_psp_order_id", kStringNull), f("transaction_id", kStringNull), f("transaction_type", kStringNull),
+	f("order_description", kStringNull), f("product_id", kStringNull), f("processing_time", kDateTime),
+	f("channel_name", kStringNull), f("provider", kStringNull), f("legal_entity", kStringNull),
+	f("payment_category", kStringNull), f("processing_amount", kStringNull), f("processing_currency", kStringNull),
+	f("taxable_amount", kStringNull), f("tax_type", kStringNull), f("tax_category", kStringNull),
+	f("tax_rate", kStringNull), f("tax_amount", kStringNull), f("tax_currency", kStringNull),
+	f("tax_location", kStringNull), f("tax_state", kStringNull), f("no_tax_reason", kStringNull),
+	f("bin_country", kStringNull), f("ip_country", kStringNull), f("geo_country", kStringNull),
+	f("ip_address", kStringNull), f("postal_code", kStringNull),
+}
 
-// financialWindow creates the financial entries report of one day, waits
-// for its file, parses the whole CSV and only then emits its records, so a
-// day whose file fails to parse emits nothing and saves no state.
-func (s Source) financialWindow(d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) windowReader {
-	return func(ctx context.Context, c *apiClient, w time.Time) error {
+// errReport marks a report file that cannot be downloaded or parsed.
+var errReport = errors.New("report file")
+
+// fileWindow creates d's report of one window, waits for its file, parses
+// the whole CSV and only then emits its records, so a window whose file
+// fails to parse emits nothing and saves no state.
+func (s Source) fileWindow(d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) windowReader {
+	return func(ctx context.Context, c *apiClient, from, to time.Time) error {
 		req := reportRequest{
-			DateFrom: w.Format(apiTimeLayout),
-			DateTo:   w.AddDate(0, 0, 1).Format(apiTimeLayout),
-			Filter:   financialEntriesFilter,
+			DateFrom:    from.Format(apiTimeLayout),
+			DateTo:      to.Format(apiTimeLayout),
+			Filter:      d.file.filter,
+			Environment: d.file.environment,
 		}
 		var created struct {
 			ReportURL string `json:"report_url"`
 		}
-		if err := c.postJSON(ctx, c.reportsURL, financialEntriesPath, req, &created); err != nil {
+		if err := c.postJSON(ctx, c.reportsURL, d.file.path, req, &created); err != nil {
 			return err
 		}
 		reportURL, err := checkReportURL(c.reportsURL, created.ReportURL)
@@ -67,7 +96,7 @@ func (s Source) financialWindow(d streamDef, desc synclet.StreamDescriptor, em *
 		if err != nil {
 			return err
 		}
-		recs, err := parseFinancialEntries(d.fields, data, c.account.Name)
+		recs, err := parseReportFile(d, data, c.account.Name)
 		if err != nil {
 			return err
 		}
@@ -197,10 +226,10 @@ func (c *apiClient) download(ctx context.Context, fileURL string) ([]byte, error
 	}
 }
 
-// parseFinancialEntries parses the whole report file: every row must have as
-// many values as the header and every date column must match its format.
-// Columns the schema does not list are dropped; empty values are null.
-func parseFinancialEntries(fields []field, data []byte, account string) ([]map[string]any, error) {
+// parseReportFile parses the whole report file: every row must have as many
+// values as the header and every date column must match its format. Columns
+// the schema does not list are dropped; empty values are null.
+func parseReportFile(d streamDef, data []byte, account string) ([]map[string]any, error) {
 	r := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))))
 	header, err := r.Read()
 	if errors.Is(err, io.EOF) {
@@ -209,6 +238,12 @@ func parseFinancialEntries(fields []field, data []byte, account string) ([]map[s
 	if err != nil {
 		return nil, fmt.Errorf("%w: header: %w", errReport, err)
 	}
+	if d.file.strict {
+		if missing := missingColumns(d.fields, header); len(missing) > 0 {
+			return nil, fmt.Errorf("%w lacks the columns %s; it has %s", errReport, strings.Join(missing, ", "), strings.Join(header, ", "))
+		}
+	}
+	key := d.pk[0][0]
 	var recs []map[string]any
 	for {
 		row, err := r.Read()
@@ -224,10 +259,29 @@ func parseFinancialEntries(fields []field, data []byte, account string) ([]map[s
 				obj[col] = row[i]
 			}
 		}
-		rec, err := record(fields, obj, account)
+		if d.file.strict {
+			for _, col := range []string{key, d.cursor} {
+				if obj[col] == nil {
+					line, _ := r.FieldPos(0)
+					return nil, fmt.Errorf("%w: line %d has no %s", errReport, line, col)
+				}
+			}
+		}
+		rec, err := record(d.fields, obj, account)
 		if err != nil {
-			return nil, fmt.Errorf("%w: entry %v: %w", errReport, obj["id"], err)
+			return nil, fmt.Errorf("%w: entry %v: %w", errReport, obj[key], err)
 		}
 		recs = append(recs, rec)
 	}
+}
+
+// missingColumns returns the names of fields the file header does not have.
+func missingColumns(fields []field, header []string) []string {
+	var missing []string
+	for _, fd := range fields {
+		if fd.name != accountField && !slices.Contains(header, fd.name) {
+			missing = append(missing, fd.name)
+		}
+	}
+	return missing
 }

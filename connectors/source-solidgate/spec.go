@@ -25,7 +25,7 @@ func (Source) Spec(_ context.Context) (*synclet.ConnectorSpecification, error) {
 		},
 		ConnectionSpecification: synclet.ConnectionSpecification{
 			Title:       "Solidgate Source Spec",
-			Description: "Reads orders, subscriptions, chargebacks, PayPal disputes, fraud alerts, products and financial entries from one or more Solidgate merchant accounts.",
+			Description: "Reads orders, subscriptions, chargebacks, PayPal disputes, fraud alerts, products, financial entries and transaction taxes from one or more Solidgate merchant accounts.",
 			Type:        "object",
 			Required:    []synclet.PropertyName{"accounts"},
 			Properties: synclet.Properties{Properties: map[synclet.PropertyName]synclet.PropertySpec{

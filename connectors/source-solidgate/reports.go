@@ -24,11 +24,13 @@ type report struct {
 }
 
 // reportRequest is the body of a reports API request: one window of
-// date_from (inclusive) to date_to (exclusive), in UTC.
+// date_from (inclusive) to date_to (exclusive), in UTC. The transactional tax
+// report takes an environment and no filter.
 type reportRequest struct {
 	DateFrom         string `json:"date_from"`
 	DateTo           string `json:"date_to"`
-	Filter           string `json:"filter"`
+	Filter           string `json:"filter,omitempty"`
+	Environment      string `json:"environment,omitempty"`
 	Limit            int    `json:"limit,omitempty"`
 	NextPageIterator string `json:"next_page_iterator,omitempty"`
 }
@@ -38,8 +40,8 @@ type pageMetadata struct {
 }
 
 // dayState is the STREAM state of an incremental stream: per account, the
-// last UTC day read to its end. The report API is asked for one day at a
-// time, so a day that is read is done whether it had records or not.
+// last UTC day read to its end. The report API is asked for whole days, so a
+// day that is read is done whether it had records or not.
 type dayState struct {
 	Accounts map[string]accountDay `json:"accounts"`
 }
@@ -77,15 +79,15 @@ func loadDayState(desc synclet.StreamDescriptor, state *synclet.InputState) (day
 	return st, nil
 }
 
-// windowReader emits the records of one account for the UTC day starting at
-// day.
-type windowReader func(ctx context.Context, c *apiClient, day time.Time) error
+// windowReader emits the records of one account for the UTC days from from
+// (inclusive) to to (exclusive).
+type windowReader func(ctx context.Context, c *apiClient, from, to time.Time) error
 
-// readWindows reads one account a UTC day at a time, from start_date, or in an
-// incremental read with a saved day from lookback_days before it but never
-// before start_date, to end_date or today. An incremental read saves each day
-// once all of its records are out, so a day that fails is read again by the
-// next read.
+// readWindows reads one account a window of d.windowDays UTC days at a time,
+// from start_date, or in an incremental read with a saved day from
+// lookback_days before it but never before start_date, to end_date or today.
+// An incremental read saves the last day of each window once all of its
+// records are out, so a window that fails is read again by the next read.
 func (s Source) readWindows(ctx context.Context, cfg Config, d streamDef, cs synclet.ConfiguredStream, st dayState, em *synclet.Emitter, read windowReader) error {
 	desc := cs.Stream.Descriptor()
 	incremental := cs.SyncMode == synclet.SyncModeIncremental
@@ -102,17 +104,23 @@ func (s Source) readWindows(ctx context.Context, cfg Config, d streamDef, cs syn
 				from = resume
 			}
 		}
-		for w := from; !w.After(end); w = w.AddDate(0, 0, 1) {
+		for from.Before(end.AddDate(0, 0, 1)) {
+			last := from.AddDate(0, 0, d.windowDays-1)
+			if last.After(end) {
+				last = end
+			}
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if err := read(ctx, c, w); err != nil {
-				return fmt.Errorf("%s: account %q, day %s: %w", d.name, a.Name, w.Format(dateLayout), err)
+			next := last.AddDate(0, 0, 1)
+			if err := read(ctx, c, from, next); err != nil {
+				return fmt.Errorf("%s: account %q, %s: %w", d.name, a.Name, daysName(from, last), err)
 			}
+			from = next
 			if !incremental {
 				continue
 			}
-			st.Accounts[a.Name] = accountDay{Day: w.Format(dateLayout)}
+			st.Accounts[a.Name] = accountDay{Day: last.Format(dateLayout)}
 			if err := em.StreamState(desc, dayState{Accounts: maps.Clone(st.Accounts)}); err != nil {
 				return err
 			}
@@ -121,13 +129,21 @@ func (s Source) readWindows(ctx context.Context, cfg Config, d streamDef, cs syn
 	return nil
 }
 
-// reportWindow reads every page of d's report for one day, following
+// daysName names a window in an error.
+func daysName(first, last time.Time) string {
+	if first.Equal(last) {
+		return "day " + first.Format(dateLayout)
+	}
+	return "days " + first.Format(dateLayout) + " to " + last.Format(dateLayout)
+}
+
+// reportWindow reads every page of d's report for one window, following
 // metadata.next_page_iterator until it is empty.
 func reportWindow(d streamDef, desc synclet.StreamDescriptor, em *synclet.Emitter) windowReader {
-	return func(ctx context.Context, c *apiClient, w time.Time) error {
+	return func(ctx context.Context, c *apiClient, from, to time.Time) error {
 		req := reportRequest{
-			DateFrom: w.Format(apiTimeLayout),
-			DateTo:   w.AddDate(0, 0, 1).Format(apiTimeLayout),
+			DateFrom: from.Format(apiTimeLayout),
+			DateTo:   to.Format(apiTimeLayout),
 			Filter:   "updated_at",
 			Limit:    reportLimit,
 		}

@@ -1,5 +1,5 @@
 // Command source-solidgate reads orders, subscriptions, disputes, fraud alerts,
-// products and financial entries from Solidgate.
+// products, financial entries and transaction taxes from Solidgate.
 package main
 
 import (

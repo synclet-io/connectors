@@ -25,7 +25,7 @@ func (s Source) clock() time.Time {
 	return time.Now()
 }
 
-// Discover returns the nine streams; the API has the same reports for every
+// Discover returns every stream; the API has the same reports for every
 // merchant account, so nothing is requested.
 func (Source) Discover(_ context.Context, cfg Config) (*synclet.Catalog, error) {
 	if err := cfg.validate(); err != nil {
@@ -60,8 +60,8 @@ func (s Source) Read(ctx context.Context, cfg Config, catalog *synclet.Configure
 			return err
 		}
 		read := reportWindow(d, desc, em)
-		if d.report == nil {
-			read = s.financialWindow(d, desc, em)
+		if d.file != nil {
+			read = s.fileWindow(d, desc, em)
 		}
 		if err := s.readWindows(ctx, cfg, d, cs, st, em, read); err != nil {
 			return err
