@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/synclet-io/connectors/compare/source-solidgate-v0.3.0...source-solidgate-v0.3.1) (2026-12-31)
+
+
+### Features
+
+* **source-solidgate:** tax_transactional, the transactional tax report ([#101](https://github.com/synclet-io/connectors/issues/101)) ([2afc507](https://github.com/synclet-io/connectors/commit/2afc507d7bef2a20c24bec9706dda808ca14ebf3))
+
 ## [0.3.0](https://github.com/synclet-io/connectors/compare/source-solidgate-v0.2.0...source-solidgate-v0.3.0) (2026-11-30)
 
 
